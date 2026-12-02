@@ -50,6 +50,8 @@ it broad write access to the media share. Its memory limit allows indexing headr
 The [AWX operator](docs/architecture/awx.md) pulls its metrics proxy from Quay
 because the chart's default GCR image is unavailable.
 
+Recyclarr v9 requires a Doppler-backed server API key and schedules its syncs through `settings.yml`; see [the v9 migration and rollback](docs/architecture/recyclarr.md).
+
 ## 🛤️ Stage 0: Recovery Inputs
 
 Before rebuilding, recover or recreate these local-only inputs. They must not be
