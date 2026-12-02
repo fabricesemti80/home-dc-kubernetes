@@ -14,7 +14,6 @@ controllers:
           tag: "9"
         env:
           TZ: Europe/London
-          CRON_SCHEDULE: "0 4 * * *"
           SONARR_URL: http://sonarr.media.svc.cluster.local:8989
           RADARR_URL: http://radarr.media.svc.cluster.local:7878
         envFrom:
@@ -50,4 +49,7 @@ persistence:
     globalMounts:
       - path: /config/configs/recyclarr.yml
         subPath: recyclarr.yml
+        readOnly: true
+      - path: /config/settings.yml
+        subPath: settings.yml
         readOnly: true
