@@ -23,7 +23,7 @@ controllers:
       app:
         image:
           repository: docker.io/freqtradeorg/freqtrade
-          tag: "2026.10"
+          tag: "2026.11"
         args:
           - trade
           - --config
