@@ -19,6 +19,12 @@ api:
     PASSWORD_LOGIN: "1"
     FIRST_USER_ADMIN: "1"
     ALLOW_GUEST: "0"
+    INVITE_ONLY: "1"
+    MCP: "on"
 web:
   image:
     tag: "1.4.6"
+  env:
+    RESOLVER: 10.43.0.10
+    MCP_BACKEND: opengym-mcp
+    MCP_PORT: "3100"

@@ -29,6 +29,11 @@ This document provides an index of all applications deployed in the Kubernetes c
 | ------- | --------------- | ----------------------------------------------------- | ---- | --------------------------------------------------------------------------- | ----------- | ------------- |
 | openGym | Workout tracker | ghcr.io/duartesantos8/opengym-api + opengym-web:1.4.6 | 80   | opengym.krapulax.dev (public HTTPS) / opengym.krapulax.home (internal HTTP) | app-cluster | longhorn, 5Gi |
 
+openGym's stateless `opengym-mcp:1.4.6` connector is served at
+`https://opengym.krapulax.dev/mcp` through the existing web route; its MCP
+and API services are ClusterIP-only (3100 and 3000). Public account
+registration is invite-only; Claude/ChatGPT OAuth grants scoped access.
+
 ### 🎬 media
 
 | App            | Type             | Image                            | Port  | Domain                                                     | Notes                                                        |

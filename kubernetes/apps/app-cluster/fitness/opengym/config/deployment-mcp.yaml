@@ -1,0 +1,58 @@
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: opengym-mcp
+  namespace: fitness
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: opengym-mcp
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: opengym-mcp
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: mcp
+          image: ghcr.io/duartesantos8/opengym-mcp:1.4.6
+          ports:
+            - name: mcp
+              containerPort: 3100
+          env:
+            - name: ORIGIN
+              value: https://opengym.krapulax.dev
+            - name: MCP_PORT
+              value: "3100"
+            - name: OPENGYM_API_URL
+              value: http://opengym-api.fitness.svc.cluster.local:3000
+            - name: MCP_ALLOWED_ORIGINS
+              value: https://opengym.krapulax.dev
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            capabilities:
+              drop: [ALL]
+          readinessProbe:
+            httpGet:
+              path: /mcp/health
+              port: mcp
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: /mcp/health
+              port: mcp
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 25m
+              memory: 64Mi
+            limits:
+              memory: 256Mi
