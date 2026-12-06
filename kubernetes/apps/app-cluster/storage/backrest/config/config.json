@@ -410,6 +410,31 @@
           }
         }
       ]
+    },
+    {
+      "id": "app-opengym",
+      "repo": "nas",
+      "paths": ["/backups/app-cluster/exports/opengym/current"],
+      "schedule": {
+        "cron": "30 3 * * *",
+        "clock": "CLOCK_UTC"
+      },
+      "retention": {
+        "policyTimeBucketed": {
+          "daily": 14,
+          "weekly": 8,
+          "monthly": 6
+        }
+      },
+      "hooks": [
+        {
+          "conditions": ["CONDITION_SNAPSHOT_START"],
+          "onError": "ON_ERROR_FATAL",
+          "actionCommand": {
+            "command": "test -f /backups/app-cluster/exports/opengym/current/.captured-at && test -n \"$(find /backups/app-cluster/exports/opengym/current/.captured-at -mmin -1560 -print)\""
+          }
+        }
+      ]
     }
   ]
 }

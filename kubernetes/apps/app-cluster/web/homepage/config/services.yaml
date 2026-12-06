@@ -1,3 +1,9 @@
+- App Cluster - fitness:
+    - openGym:
+        icon: mdi-dumbbell
+        href: http://opengym.krapulax.home
+        description: Workout plans and training history
+
 - App Cluster - media:
     - FileBrowser Quantum:
         icon: mdi-folder-multiple-outline

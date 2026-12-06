@@ -62,6 +62,14 @@ STATIC_APP_STORAGE = {
     },
 }
 
+STATIC_APP_FITNESS = {
+    "openGym": {
+        "icon": "mdi-dumbbell",
+        "href": "http://opengym.krapulax.home",
+        "description": "Workout plans and training history",
+    },
+}
+
 STATIC_APP_MEDIA = {
     "FileBrowser Quantum": {
         "icon": "mdi-folder-multiple-outline",
@@ -499,6 +507,18 @@ def main():
             **{f"gethomepage.dev/{key}": value for key, value in service.items()},
         }
         for name, service in STATIC_APP_MEDIA.items()
+    )
+
+    fitness_group = "App Cluster - fitness"
+    groups.add(fitness_group)
+    infra_routes.extend(
+        {
+            "gethomepage.dev/group": fitness_group,
+            "gethomepage.dev/name": name,
+            "gethomepage.dev/weight": "20",
+            **{f"gethomepage.dev/{key}": value for key, value in service.items()},
+        }
+        for name, service in STATIC_APP_FITNESS.items()
     )
 
     route_files = sorted(

@@ -15,12 +15,19 @@ This document provides an index of all applications deployed in the Kubernetes c
 | ci-cd                   | 2         | Actions runner controller and runner set            |
 | cert-manager            | 1         | Certificate manager                                 |
 | doppler-operator-system | 1         | Doppler operator                                    |
+| fitness                 | 1         | openGym workout tracker                             |
 | trading                 | 1         | Freqtrade crypto bot (dry-run)                      |
 | dev                     | 1         | AWX (Ansible automation)                            |
 
 ---
 
 ## 📦 Applications by Namespace
+
+### 🏋️ fitness
+
+| App     | Type            | Image                                                 | Port | Domain                           | Cluster     | Storage       |
+| ------- | --------------- | ----------------------------------------------------- | ---- | -------------------------------- | ----------- | ------------- |
+| openGym | Workout tracker | ghcr.io/duartesantos8/opengym-api + opengym-web:1.4.6 | 80   | opengym.krapulax.home (internal) | app-cluster | longhorn, 5Gi |
 
 ### 🎬 media
 
