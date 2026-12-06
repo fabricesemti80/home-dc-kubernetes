@@ -13,8 +13,8 @@ api:
     tag: "1.4.6"
   env:
     DATA_DIR: /data
-    RP_ID: opengym.krapulax.home
-    ORIGIN: http://opengym.krapulax.home
+    RP_ID: opengym.krapulax.dev
+    ORIGIN: https://opengym.krapulax.dev
     RP_NAME: openGym
     PASSWORD_LOGIN: "1"
     FIRST_USER_ADMIN: "1"

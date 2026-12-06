@@ -42,11 +42,12 @@ kubernetes/apps/app-cluster/<namespace>/<app>/
 kubernetes/apps/infra-cluster/<namespace>/<app>/
 ```
 
-The app cluster runs [openGym](docs/architecture/opengym.md) in the `fitness`
-namespace with a retained Longhorn data claim and daily Backrest backups.
-Open `http://opengym.krapulax.home` on the LAN and create the first account
-before sharing the address. openGym supports Hevy imports; see the openGym
-notes for the sign-in and iPhone pairing limitations on this HTTP-only route.
+The app cluster runs [openGym](docs/architecture/opengym.md) in `fitness`
+with a retained Longhorn data claim and daily Backrest backups. The internal
+address is `http://opengym.krapulax.home`; mobile pairing uses
+`https://opengym.krapulax.dev`. The public route uses a Cloudflare Access
+**bypass** policy from `home-dc-terraform`: application passwords are the
+login gate. Create the first admin account before exposing the public route.
 
 The app cluster includes [FileBrowser Quantum](docs/architecture/filebrowser.md)
 for managing the NAS media share at `files.krapulax.home`, also listed on Homepage.
