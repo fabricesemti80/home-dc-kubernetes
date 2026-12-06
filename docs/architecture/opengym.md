@@ -9,15 +9,15 @@ published images are pinned to the same release.
 
 ## Proposed architecture
 
-| Component | Choice |
-| --- | --- |
-| Cluster and namespace | app-cluster / fitness |
-| Runtime | Upstream chart: one pod with web and API, Recreate strategy |
-| Internal address | `http://opengym.krapulax.home`, Envoy internal gateway and Technitium ExternalDNS |
-| Data | `opengym-data-longhorn`, 5 GiB ReadWriteOnce Longhorn claim, Retain and Argo Prune=false,Delete=false |
-| Backups | app-protect daily at 02:00 UTC, Backrest `app-opengym` at 03:30 UTC |
-| Dashboard | Static Homepage entry in App Cluster - fitness |
-| Login | Password login enabled; first account becomes admin; guest mode disabled |
+| Component             | Choice                                                                                                |
+| --------------------- | ----------------------------------------------------------------------------------------------------- |
+| Cluster and namespace | app-cluster / fitness                                                                                 |
+| Runtime               | Upstream chart: one pod with web and API, Recreate strategy                                           |
+| Internal address      | `http://opengym.krapulax.home`, Envoy internal gateway and Technitium ExternalDNS                     |
+| Data                  | `opengym-data-longhorn`, 5 GiB ReadWriteOnce Longhorn claim, Retain and Argo Prune=false,Delete=false |
+| Backups               | app-protect daily at 02:00 UTC, Backrest `app-opengym` at 03:30 UTC                                   |
+| Dashboard             | Static Homepage entry in App Cluster - fitness                                                        |
+| Login                 | Password login enabled; first account becomes admin; guest mode disabled                              |
 
 The API stores account state, exercise history, uploads, and the signing key
 under `/data`. The web container serves the UI and proxies `/api` to the API
