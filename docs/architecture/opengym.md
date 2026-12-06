@@ -80,7 +80,7 @@ route's ExternalDNS annotations publish `opengym.krapulax.dev` via
     tokens in openGym when no longer needed, and do not put bearer tokens in Git.
     A public bypass route means an unauthenticated visitor can reach login,
     OAuth registration and MCP authentication endpoints, not workout data.
--   The web proxy requires CoreDNS at `10.43.0.10` to resolve `opengym-mcp`;
+-   The web proxy requires CoreDNS at `10.43.0.10` to resolve the fully qualified `opengym-mcp.fitness.svc.cluster.local` (the proxy queries CoreDNS directly, so short names fail);
     confirm the kube-dns Service address before deployment or update `RESOLVER`.
     MCP's API URL uses the in-cluster `opengym-api` Service. Neither new Service
     has an external route. The MCP image tag must exist for both node architectures.
