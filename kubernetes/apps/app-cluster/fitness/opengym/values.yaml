@@ -26,5 +26,5 @@ web:
     tag: "1.4.6"
   env:
     RESOLVER: 10.43.0.10
-    MCP_BACKEND: opengym-mcp
+    MCP_BACKEND: opengym-mcp.fitness.svc.cluster.local
     MCP_PORT: "3100"
