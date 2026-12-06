@@ -29,8 +29,9 @@ updates because concurrent writers could corrupt JSON state.
 -   The internal gateway's wildcard certificate is for `krapulax.dev`, so it
     does not validate for `opengym.krapulax.home`. Plain HTTP on the trusted
     LAN means web passkeys cannot register or sign in, and browser passwords
-    traverse the LAN without TLS. Use the native phone app on a trusted LAN
-    or add a valid HTTPS hostname before relying on browser sign-in.
+    traverse the LAN without TLS. The upstream documentation explicitly notes
+    HTTP pairing for Android; iPhone pairing over HTTP has not been verified.
+    A valid HTTPS hostname would permit passkey sign-in.
 -   `FIRST_USER_ADMIN=1` grants admin rights only to the first account created.
     Register your account before anyone else can reach this instance.
 -   The mobile app's pairing and sync need a reachable server address. LAN-only
