@@ -3,7 +3,7 @@
 # Single pod (web + API), one writer to the JSON data store.
 fullnameOverride: opengym
 serviceAccount:
-  create: false
+  create: true
   automount: false
 persistence:
   data:
