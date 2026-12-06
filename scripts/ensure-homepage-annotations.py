@@ -62,14 +62,6 @@ STATIC_APP_STORAGE = {
     },
 }
 
-STATIC_APP_FITNESS = {
-    "openGym": {
-        "icon": "mdi-dumbbell",
-        "href": "http://opengym.krapulax.home",
-        "description": "Workout plans and training history",
-    },
-}
-
 STATIC_APP_MEDIA = {
     "FileBrowser Quantum": {
         "icon": "mdi-folder-multiple-outline",
@@ -84,6 +76,7 @@ ICON_MAP = {
     "chaptarr": "mdi-book-open-page-variant",
     "homepage": "homepage.png",
     "immich": "immich.png",
+    "opengym": "mdi-dumbbell",
     "jellyfin": "jellyfin.png",
     "jellyseerr": "jellyseerr.png",
     "prowlarr": "prowlarr.png",
@@ -103,6 +96,7 @@ DESCRIPTIONS = {
     "chaptarr": "Ebook and audiobook library automation",
     "homepage": "Kubernetes-native homelab dashboard",
     "immich": "Photo and video management",
+    "opengym": "Workout plans and training history",
     "jellyfin": "Media streaming server",
     "jellyseerr": "Media requests and approvals",
     "prowlarr": "Indexer aggregation",
@@ -507,18 +501,6 @@ def main():
             **{f"gethomepage.dev/{key}": value for key, value in service.items()},
         }
         for name, service in STATIC_APP_MEDIA.items()
-    )
-
-    fitness_group = "App Cluster - fitness"
-    groups.add(fitness_group)
-    infra_routes.extend(
-        {
-            "gethomepage.dev/group": fitness_group,
-            "gethomepage.dev/name": name,
-            "gethomepage.dev/weight": "20",
-            **{f"gethomepage.dev/{key}": value for key, value in service.items()},
-        }
-        for name, service in STATIC_APP_FITNESS.items()
     )
 
     route_files = sorted(
