@@ -42,6 +42,12 @@ kubernetes/apps/app-cluster/<namespace>/<app>/
 kubernetes/apps/infra-cluster/<namespace>/<app>/
 ```
 
+The app cluster runs [openGym](docs/architecture/opengym.md) in the `fitness`
+namespace with a retained Longhorn data claim and daily Backrest backups.
+Open `http://opengym.krapulax.home` on the LAN and create the first account
+before sharing the address. The iOS app can import Hevy data after pairing;
+see the openGym notes for the sign-in and remote access limitations.
+
 The app cluster includes [FileBrowser Quantum](docs/architecture/filebrowser.md)
 for managing the NAS media share at `files.krapulax.home`, also listed on Homepage.
 FileBrowser runs as root to manage files with differing NAS ownership; this grants

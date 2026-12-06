@@ -28,6 +28,7 @@ cardBlur: md
 layout:
   App Cluster - argo-system:
   App Cluster - dev:
+  App Cluster - fitness:
   App Cluster - media:
     style: row
     columns: 3

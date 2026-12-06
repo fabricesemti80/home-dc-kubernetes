@@ -123,3 +123,10 @@ apps:
 - name: awx
   namespace: dev
   protect: false
+- name: opengym
+  namespace: fitness
+  selector:
+    app.kubernetes.io/instance: opengym
+    app.kubernetes.io/name: opengym
+  claim: opengym-data-longhorn
+  schedule: 0 2 * * *

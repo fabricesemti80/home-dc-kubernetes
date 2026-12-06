@@ -1,0 +1,24 @@
+---
+# First-party openGym chart v1.4.6, rendered by Argo CD from the pinned upstream tag.
+# Single pod (web + API), one writer to the JSON data store.
+fullnameOverride: opengym
+serviceAccount:
+  create: false
+  automount: false
+persistence:
+  data:
+    existingClaim: opengym-data-longhorn
+api:
+  image:
+    tag: "1.4.6"
+  env:
+    DATA_DIR: /data
+    RP_ID: opengym.krapulax.home
+    ORIGIN: http://opengym.krapulax.home
+    RP_NAME: openGym
+    PASSWORD_LOGIN: "1"
+    FIRST_USER_ADMIN: "1"
+    ALLOW_GUEST: "0"
+web:
+  image:
+    tag: "1.4.6"
