@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - ./pvc-data-longhorn.yaml
   - ./http-route-internal.yaml
+  - ./http-route.yaml

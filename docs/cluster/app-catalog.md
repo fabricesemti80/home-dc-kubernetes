@@ -25,9 +25,9 @@ This document provides an index of all applications deployed in the Kubernetes c
 
 ### 🏋️ fitness
 
-| App     | Type            | Image                                                 | Port | Domain                           | Cluster     | Storage       |
-| ------- | --------------- | ----------------------------------------------------- | ---- | -------------------------------- | ----------- | ------------- |
-| openGym | Workout tracker | ghcr.io/duartesantos8/opengym-api + opengym-web:1.4.6 | 80   | opengym.krapulax.home (internal) | app-cluster | longhorn, 5Gi |
+| App     | Type            | Image                                                 | Port | Domain                                                                      | Cluster     | Storage       |
+| ------- | --------------- | ----------------------------------------------------- | ---- | --------------------------------------------------------------------------- | ----------- | ------------- |
+| openGym | Workout tracker | ghcr.io/duartesantos8/opengym-api + opengym-web:1.4.6 | 80   | opengym.krapulax.dev (public HTTPS) / opengym.krapulax.home (internal HTTP) | app-cluster | longhorn, 5Gi |
 
 ### 🎬 media
 
