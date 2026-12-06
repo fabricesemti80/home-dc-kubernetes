@@ -26,21 +26,21 @@ updates because concurrent writers could corrupt JSON state.
 
 ## Assumptions and risks
 
-- The internal gateway's wildcard certificate is for `krapulax.dev`, so it
-  does not validate for `opengym.krapulax.home`. Plain HTTP on the trusted
-  LAN means web passkeys cannot register or sign in, and browser passwords
-  traverse the LAN without TLS. Use the native phone app on a trusted LAN
-  or add a valid HTTPS hostname before relying on browser sign-in.
-- `FIRST_USER_ADMIN=1` grants admin rights only to the first account created.
-  Register your account before anyone else can reach this instance.
-- The mobile app's pairing and sync need a reachable server address. LAN-only
-  routing cannot sync away from home without a VPN and working DNS.
-- No new Doppler, SOPS or Kubernetes Secret inputs are required; the upstream
-  app generates its signing key inside the backed-up `/data` claim.
-- The first-party chart is an external Git repository source in Argo CD.
-  The app cluster must be able to fetch its pinned public tag.
-- Homepage's static entry is used because internal-only routes are excluded
-  from automatic public route discovery.
+-   The internal gateway's wildcard certificate is for `krapulax.dev`, so it
+    does not validate for `opengym.krapulax.home`. Plain HTTP on the trusted
+    LAN means web passkeys cannot register or sign in, and browser passwords
+    traverse the LAN without TLS. Use the native phone app on a trusted LAN
+    or add a valid HTTPS hostname before relying on browser sign-in.
+-   `FIRST_USER_ADMIN=1` grants admin rights only to the first account created.
+    Register your account before anyone else can reach this instance.
+-   The mobile app's pairing and sync need a reachable server address. LAN-only
+    routing cannot sync away from home without a VPN and working DNS.
+-   No new Doppler, SOPS or Kubernetes Secret inputs are required; the upstream
+    app generates its signing key inside the backed-up `/data` claim.
+-   The first-party chart is an external Git repository source in Argo CD.
+    The app cluster must be able to fetch its pinned public tag.
+-   Homepage's static entry is used because internal-only routes are excluded
+    from automatic public route discovery.
 
 ## Validation criteria
 
@@ -66,5 +66,5 @@ Changing the RP ID invalidates passkeys created on the previous hostname.
 
 ## Next actions
 
-- [ ] Sync after merge and verify the health, internal DNS, and backup checks.
-- [ ] Create the first account and import Hevy history.
+-   [ ] Sync after merge and verify the health, internal DNS, and backup checks.
+-   [ ] Create the first account and import Hevy history.
