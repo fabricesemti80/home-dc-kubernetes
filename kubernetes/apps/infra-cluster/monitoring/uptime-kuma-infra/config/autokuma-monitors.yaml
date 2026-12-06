@@ -80,6 +80,14 @@ data:
       "interval": 60,
       "max_retries": 3
     }
+  opengym.json: |-
+    {
+      "type": "http",
+      "name": "openGym",
+      "url": "https://opengym.krapulax.dev",
+      "interval": 60,
+      "max_retries": 3
+    }
   photos.json: |-
     {
       "type": "http",
