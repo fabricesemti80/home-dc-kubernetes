@@ -46,8 +46,14 @@ The app cluster runs [openGym](docs/architecture/opengym.md) in `fitness`
 with a retained Longhorn data claim and daily Backrest backups. The internal
 address is `http://opengym.krapulax.home`; mobile pairing uses
 `https://opengym.krapulax.dev`. The public route uses a Cloudflare Access
-**bypass** policy from `home-dc-terraform`: application passwords are the
-login gate. Create the first admin account before exposing the public route.
+**bypass** policy from `home-dc-terraform`: existing account login and
+invite-only registration gate access. The optional stateless MCP server is
+enabled for Claude/ChatGPT OAuth connectors at
+`https://opengym.krapulax.dev/mcp`. In openGym Settings → Use your subscription,
+approve the connector's read/write scopes with the existing account; no AI
+provider API key is needed. The MCP endpoint remains inaccessible to workout
+data without a scoped token. See the architecture doc for verification and
+rollback.
 
 The app cluster includes [FileBrowser Quantum](docs/architecture/filebrowser.md)
 for managing the NAS media share at `files.krapulax.home`, also listed on Homepage.

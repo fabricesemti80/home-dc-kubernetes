@@ -5,3 +5,6 @@ resources:
   - ./pvc-data-longhorn.yaml
   - ./http-route-internal.yaml
   - ./http-route.yaml
+  - ./service-api.yaml
+  - ./service-mcp.yaml
+  - ./deployment-mcp.yaml
