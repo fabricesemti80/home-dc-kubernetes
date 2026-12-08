@@ -96,6 +96,16 @@ kubectl -n default delete pod/longhorn-smoke pvc/longhorn-smoke
 -   Changed: any PVC or StatefulSet `volumeClaimTemplate` created **without** a class from now on (future apps, chart upgrades that add persistence, an operator creating claims) is provisioned by Longhorn — 3 replicas, `Retain`, up to ~one SSD of capacity — instead of staying `Pending`. A claim already `Pending` without a class is assigned `longhorn` retroactively. Before syncing, list candidates: `kubectl get pvc -A -o custom-columns=NS:.metadata.namespace,N:.metadata.name,SC:.spec.storageClassName,ST:.status.phase | grep -v local-path`.
 -   To undo only this effect: set `persistence.defaultClass: false` in `kubernetes/apps/app-cluster/storage/longhorn/values.yaml` (the StorageClass is recreated by the chart; StorageClass fields are immutable, so Argo may need to delete and recreate it — safe while no PVC is being provisioned).
 
+## Jellyfin config PVC expansion
+
+The `media/jellyfin-config-longhorn` claim grows from 5Gi to 30Gi in Git; its name, StorageClass, access mode and data stay the same. This is the live Jellyfin database/config volume. The cache claim is already 20Gi and `/transcode` is configured as memory-backed `emptyDir`.
+
+1. Before syncing Jellyfin, confirm a recent Backrest backup, the PVC is Bound and the Longhorn volume is healthy. Check `kubectl get sc longhorn -o jsonpath='{.allowVolumeExpansion}'` returns `true`, and confirm each Longhorn replica disk can accommodate another 25Gi (about 75Gi across three workers).
+2. Sync the Jellyfin Argo Application. Check `kubectl -n media get pvc jellyfin-config-longhorn -o jsonpath='{.spec.resources.requests.storage}{" "}{.status.capacity.storage}{"\\n"}'` until request and capacity both report 30Gi. If capacity stays at 5Gi, inspect `kubectl -n media describe pvc jellyfin-config-longhorn` and Longhorn volume health; a pod restart may be needed to finish filesystem growth. Never replace or delete the claim to resize it.
+3. Verify `kubectl -n media exec deploy/jellyfin -- df -h /config /cache /transcode` shows room on `/config`. Run a library scan and a playback that transcodes. If Jellyfin's dashboard still labels transcodes under `/config/cache/transcodes`, inspect the effective transcode directory setting before treating the separate mounts as active.
+
+Rollback: reducing an existing PVC request does not shrink the Longhorn volume. If expansion fails, keep the claim and its data, inspect PVC events and Longhorn health, and repair or restore from Backrest if necessary. A Git revert alone cannot return the old 5Gi capacity.
+
 ## Day-2 notes
 
 -   **Node maintenance:** drain one worker at a time and wait for all Longhorn volumes to be `healthy` again before the next; with 3 replicas on 3 nodes a drained node's replicas go stale and rebuild after it returns. Longhorn blocks drains that would take the last healthy replica (`node-drain-policy`, default `block-if-contains-last-replica`).
