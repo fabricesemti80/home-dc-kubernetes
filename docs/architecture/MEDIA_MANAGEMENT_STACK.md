@@ -91,10 +91,45 @@ Planned pod paths:
 -   `jellyseerr`
     -   `/app/config` on local-path
 -   `jellyfin`
-    -   `/config` and `/cache` on local-path
+    -   `/config` (application state) and `/cache` (discardable transcodes) on separate Longhorn claims
     -   `/data` on NFS
-    -   `/transcode` on an in-memory `emptyDir`
-    -   scheduled on `k8s-wrkr-01-gpu` with `runtimeClassName: nvidia` and `nvidia.com/gpu: "1"` once the device plugin is ready
+    -   `/transcode` is an unused 8 GiB memory-backed `emptyDir`; do not select it for full-length 4K films
+    -   scheduled on `k8s-wrkr-01-gpu` with `runtimeClassName: nvidia` and `nvidia.com/gpu: "1"`
+
+### Jellyfin transcode scratch (2026-12-09)
+
+Assumptions: a 2h35m 4K HEVC film at 82 Mb/s can produce roughly 95 GiB of HLS
+segments if Jellyfin retains the full stream. The GPU can decode HEVC, but the
+server-owned hardware decoding setting must include `hevc` and 10-bit HEVC.
+The live server wrote segments under `/config/cache/transcodes`, filling the
+30 GiB config claim despite an empty `/cache` claim. Jellyfin's throttling and
+segment deletion were both disabled; even when enabled, fast remuxes can outrun
+cleanup, so an 8 GiB RAM volume is not a safe fallback.
+
+Increase the existing discardable `jellyfin-cache-longhorn` claim from 20 GiB
+to 120 GiB (the Longhorn class permits online expansion). Only the cache claim
+grows; it is not enrolled in Backrest. With three replicas, the additional
+100 GiB reserves up to 300 GiB across workers. The weekly cleanup removes
+only files older than two days instead of deleting active segments.
+
+**Manual app setting, after the expanded claim reports 120 GiB:** in Jellyfin
+Dashboard → Playback → Transcoding, set the transcoding temporary path to
+`/cache/transcodes`, enable throttling and segment deletion, then save. Keep
+HEVC/10-bit HEVC hardware decoding enabled. Do not change the path while a
+stream is active. Jellyfin owns these settings in its persisted config; the
+GitOps chart does not manage them.
+
+Validate the PVC and filesystem report 120 GiB, start a 4K playback and check
+the FFmpeg command writes `/cache/transcodes`, decode uses CUDA, speed stays
+above 1×, and `/config/cache/transcodes` stops growing. Watch free space during
+both transcoding and remuxing; concurrent streams can still exceed 120 GiB.
+Once no sessions use the old path, remove its stale segments through Jellyfin's
+own cleanup or a reviewed manual cleanup, not during playback.
+
+Rollback: change the transcoding temporary path back to its prior value and
+disable throttling/deletion if they interfere with playback. The enlarged PVC
+cannot be shrunk in place; reclaiming capacity requires an offline replacement
+claim and copy. No application-state or media volume is changed.
 
 ## 📌 API-Key Automation Direction
 

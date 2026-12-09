@@ -30,9 +30,9 @@ spec:
                 - /bin/sh
                 - -c
                 - |
-                  echo "Cleaning stale transcodes..."
-                  rm -rf /cache/transcodes/*
-                  echo "Done."
+                  # Do not delete recent segments: playback may still reference them.
+                  # BusyBox find -mtime +2 selects files at least three days old.
+                  find /cache/transcodes -type f -mtime +2 -exec rm -f {} \;
               resources:
                 requests:
                   cpu: 10m

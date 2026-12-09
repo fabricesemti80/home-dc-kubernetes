@@ -55,6 +55,12 @@ provider API key is needed. The MCP endpoint remains inaccessible to workout
 data without a scoped token. See the architecture doc for verification and
 rollback.
 
+Jellyfin 4K transcoding uses a separate Longhorn cache claim rather than the
+application-state claim. After that claim expands, set its temporary transcode
+path to `/cache/transcodes` in Jellyfin and enable throttling and segment
+deletion; see [Jellyfin transcode scratch](docs/architecture/MEDIA_MANAGEMENT_STACK.md#jellyfin-transcode-scratch-2026-12-09)
+for validation and rollback.
+
 The app cluster includes [FileBrowser Quantum](docs/architecture/filebrowser.md)
 for managing the NAS media share at `files.krapulax.home`, also listed on Homepage.
 FileBrowser runs as root to manage files with differing NAS ownership; this grants
