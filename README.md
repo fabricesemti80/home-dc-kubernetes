@@ -208,8 +208,7 @@ nodes to become Ready:
 
 ```bash
 task bootstrap:network
-kubectl --kubeconfig ./kubeconfig get nodes -o wide
-talosctl --talosconfig talos/app/clusterconfig/talosconfig get members
+task talos:app:status # read-only Talos/Kubernetes versions and node readiness
 ```
 
 ## ☸️ Stage 4: App Cluster GitOps

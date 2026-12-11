@@ -7,6 +7,20 @@ Talos source is split by cluster:
 
 Generated machine configs, kubeconfigs, and private keys are local-only and must stay out of Git.
 
+## App-cluster node status
+
+Run `task talos:app:status` from the repository root to compare the live
+Talos and Kubernetes versions of every node. It reads node addresses and the
+control-plane Talos endpoint from `app/talconfig.yaml`; it requires the
+git-ignored app Talos config and kubeconfig. The 1.14 worker pilot may have a
+different Talos version from the other nodes, so check each row rather than
+the generation target alone.
+
+Validation: confirm the command lists all four nodes and their live versions
+and readiness. It is read-only and has no rollback step. For an actual OS
+upgrade, use the gated procedure in
+[`docs/operations/kubernetes-version-policy.md`](../docs/operations/kubernetes-version-policy.md).
+
 ## Image Factory schematics
 
 App-cluster nodes install from `factory.talos.dev/installer/<schematic-id>`. Schematics are public and non-secret; recreate or verify one with `curl -s -X POST --data-binary @schematic.yaml https://factory.talos.dev/schematics` (the ID is a hash of the content). The IDs are set per node in `talconfig.yaml` (rendered from the git-ignored `nodes.yaml` `schematic_id`).
