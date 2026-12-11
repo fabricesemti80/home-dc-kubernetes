@@ -23,4 +23,10 @@ Use:
 task talos:infra:kubeconfig
 task talos:infra:status
 task talos:infra:verify
+task talos:infra:etcd-snapshot
+task talos:infra:upgrade-node IP=<ip> VERSION=v1.14.7
 ```
+
+Both nodes run Talos 1.14.7. The patches pin the Image Factory installer
+(`metal-installer`) they were upgraded with. Upgrades are operator-run, one node
+at a time; follow [the runbook](../../docs/operations/infra-talos-upgrade.md).
