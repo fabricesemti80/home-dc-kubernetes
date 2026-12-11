@@ -73,14 +73,31 @@ volume is mounted, all Longhorn volumes return healthy/detached, Argo apps
 return Synced/Healthy, and Backrest and ingress are available. Do not continue
 to worker 02, GPU or control plane without a separate go/no-go decision.
 
-Rollback if the node boots but its workloads fail: run
-`talosctl --talosconfig talos/app/clusterconfig/talosconfig --nodes 10.0.40.97 --endpoints 10.0.40.97 rollback`,
-then wait for 1.13.12, Ready, storage extensions, Longhorn and apps. Talos
-automatically boots the previous installation if the upgraded OS fails to
-boot; an unreachable node may require Proxmox console/VM recovery rather
-than API rollback. Do **not** reset/wipe the worker or its Longhorn data disk.
-The OS rollback does not undo an independent application or Kubernetes
-upgrade; neither is part of this pilot.
+**Recovery correction:** the first aborted attempt installed 1.14.7 into
+`/boot/B`, then the successful retry installed 1.14.7 into `/boot/A` before
+rebooting. Both installer logs identify 1.14.7. Boot-slot artifact versions
+are not readable via the live Talos API because `/boot` is not mounted after
+startup; therefore **do not assume `talosctl rollback` or automatic boot
+fallback will restore 1.13.12**. Both slots may contain 1.14.7.
+
+If the running worker is reachable but needs to return to 1.13.12, use a
+controlled Talos **old-image install**, not `talosctl rollback`. The pinned
+1.13.12 amd64 image with this worker's storage extensions is published:
+
+```sh
+talosctl --talosconfig talos/app/clusterconfig/talosconfig \
+  --nodes 10.0.40.97 --endpoints 10.0.40.90 upgrade \
+  --image factory.talos.dev/installer/613e1592b2da41ae5e265e8789429f22e121aab91cb4deb6bc3c0b6262961245:v1.13.12 \
+  --wait --timeout 15m
+```
+
+This downgrade command is a **documented recovery candidate, not an executed
+test**: validate its preflight and version result before depending on it.
+If the Talos API is unavailable, recover the worker through the Proxmox
+console and the prior installer image; the automatic boot fallback is not a
+verified escape hatch for this specific pilot. Never reset or wipe its
+Longhorn data disk. The private etcd snapshot protects the control plane,
+not the worker boot slots. No Kubernetes version change occurred.
 
 **Observed pilot:** the corrected command returned successfully after about
 three minutes. Worker 03 became Ready and uncordoned on Talos 1.14.7; both
