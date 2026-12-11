@@ -263,7 +263,7 @@ kubectl get application apps -n argo-system
 
 ## ☸️ Stage 5: Verify Existing Infra Cluster
 
-The two physical infra-cluster nodes are unchanged by this migration. Do **not** rerun infra Talos bootstrap, Cilium installation or kubeconfig generation. Verify their existing health read-only and confirm the app-cluster Argo hub still targets the registered `infra-cluster` destination:
+The two physical infra-cluster nodes run Talos 1.14.7 (upgraded 2026-12-11 per [the infra upgrade runbook](docs/operations/infra-talos-upgrade.md); Kubernetes 1.36.2 unchanged). Do **not** rerun infra Talos bootstrap, Cilium installation or kubeconfig generation. Verify their existing health read-only and confirm the app-cluster Argo hub still targets the registered `infra-cluster` destination:
 
 ```bash
 kubectl --kubeconfig .private/infra-cluster/kubeconfig get nodes -o wide
