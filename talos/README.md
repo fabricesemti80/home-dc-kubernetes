@@ -23,7 +23,7 @@ upgrade, use the gated procedure in
 
 ## Image Factory schematics
 
-App-cluster nodes install from `factory.talos.dev/installer/<schematic-id>`. Schematics are public and non-secret; recreate or verify one with `curl -s -X POST --data-binary @schematic.yaml https://factory.talos.dev/schematics` (the ID is a hash of the content). The IDs are set per node in `talconfig.yaml` (rendered from the git-ignored `nodes.yaml` `schematic_id`).
+App-cluster nodes install from `factory.talos.dev/metal-installer/<schematic-id>` on Talos 1.14 (Talos 1.13 used `/installer/`). Schematics are public and non-secret; recreate or verify one with `curl -s -X POST --data-binary @schematic.yaml https://factory.talos.dev/schematics` (the ID is a hash of the content). The IDs are set per node in `talconfig.yaml` (rendered from the git-ignored `nodes.yaml` `schematic_id`).
 
 | Nodes                        | Schematic ID                                                       | System extensions                                                                                                                        |
 | ---------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
