@@ -40,6 +40,22 @@ tasks:
     desc: Bootstrap app-cluster Talos and write kubeconfig
     cmd: task bootstrap:talos
 
+  app:status:
+    desc: Show live Talos and Kubernetes versions for app-cluster nodes
+    vars:
+      APP_CONTROLLER_IP:
+        sh: yq -r '.nodes[] | select(.controlPlane == true) | .ipAddress' {{.TALOS_DIR}}/talconfig.yaml
+      APP_NODES:
+        sh: yq -r '[.nodes[].ipAddress] | join(",")' {{.TALOS_DIR}}/talconfig.yaml
+    cmds:
+      - talosctl --talosconfig {{.TALOSCONFIG}} --nodes {{.APP_NODES}} --endpoints {{.APP_CONTROLLER_IP}} version --short
+      - kubectl --kubeconfig {{.ROOT_DIR}}/kubeconfig get nodes -o custom-columns=NAME:.metadata.name,READY:.status.conditions[-1].status,TALOS:.status.nodeInfo.osImage,KUBELET:.status.nodeInfo.kubeletVersion
+    preconditions:
+      - test -f {{.TALOS_DIR}}/talconfig.yaml
+      - test -f {{.TALOSCONFIG}}
+      - test -f {{.ROOT_DIR}}/kubeconfig
+      - which talosctl kubectl yq
+
   app:apply-node:
     desc: Apply app-cluster Talos config to a node [IP=required]
     cmd: task talos:apply-node IP={{.IP}} MODE={{.MODE | default "auto"}}
