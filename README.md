@@ -212,6 +212,12 @@ kubectl --kubeconfig ./kubeconfig get nodes -o wide
 talosctl --talosconfig talos/app/clusterconfig/talosconfig get members
 ```
 
+**Talos 1.14 pilot:** `k8s-wrkr-03` runs Talos 1.14.7; the other nodes remain
+on 1.13.12 and Kubernetes remains on 1.36.6. This was an operator-run upgrade,
+not an Argo sync. See the
+[single-worker outcome and rollback](docs/operations/kubernetes-version-policy.md#talos-1147-single-worker-pilot-2026-12-11);
+stop for a separate decision before upgrading another node.
+
 ## ☸️ Stage 4: App Cluster GitOps
 
 The Helmfile bootstrap installs only foundational components. Argo CD remains

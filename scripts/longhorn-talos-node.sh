@@ -80,16 +80,14 @@ verify() {
   done
   [[ $(running_schematic) == "$(configured_schematic)" ]] || fail "running schematic differs from talos/app/talconfig.yaml"
   ok "schematic matches talos/app/talconfig.yaml"
-  # Talos provisions user volumes asynchronously after a config apply; allow up to 2 minutes.
-  for name in u-longhorn u-local-path-provisioner; do
-    for _ in $(seq 1 24); do
-      phase=$(talosctl -n "$ip" get volumestatus "$name" -o yaml 2>/dev/null | yq -r '.spec.phase' || true)
-      [[ $phase == ready ]] && break
-      sleep 5
-    done
-    [[ $phase == ready ]] || fail "volume $name is '${phase:-missing}' after 2 minutes, expected 'ready'"
-    ok "volume $name ready"
+  # The local-path disk was retired; Longhorn is the only user volume.
+  for _ in $(seq 1 24); do
+    phase=$(talosctl -n "$ip" get volumestatus u-longhorn -o yaml 2>/dev/null | yq -r '.spec.phase' || true)
+    [[ $phase == ready ]] && break
+    sleep 5
   done
+  [[ $phase == ready ]] || fail "volume u-longhorn is '${phase:-missing}' after 2 minutes, expected 'ready'"
+  ok "volume u-longhorn ready"
   # Capture first: `talosctl ... | grep -q` under pipefail reports a broken pipe as a failure.
   for _ in $(seq 1 24); do
     mounts=$(talosctl -n "$ip" read /proc/mounts 2>/dev/null || true)
