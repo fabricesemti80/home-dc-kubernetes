@@ -254,8 +254,10 @@ tasks:
         *) echo "Unsupported Talos installer path for {{.VERSION}}" >&2; exit 1 ;;
       esac
       running=$(talosctl --talosconfig {{.TALOSCONFIG}} --nodes {{.IP}} --endpoints {{.CONTROLLER_IP}} version --short | awk '/Tag:/ {print $2; exit}')
-      if [ "$running" = '{{.VERSION}}' ]; then
-        echo "{{.IP}} already runs {{.VERSION}}; not rewriting its rollback slot."
+      running_schematic=$(talosctl --talosconfig {{.TALOSCONFIG}} --nodes {{.IP}} --endpoints {{.CONTROLLER_IP}} get extensions 2>/dev/null | awk '$6 == "schematic" {print $7}')
+      configured_schematic=$(printf '%s\n' "$image" | awk -F/ '{print $NF}')
+      if [ "$running" = '{{.VERSION}}' ] && [ "$running_schematic" = "$configured_schematic" ]; then
+        echo "{{.IP}} already runs {{.VERSION}} with the configured schematic; not rewriting its rollback slot."
         exit 0
       fi
       talosctl --talosconfig {{.TALOSCONFIG}} --nodes {{.IP}} --endpoints {{.CONTROLLER_IP}} upgrade --image "$image:{{.VERSION}}" --wait --timeout 15m

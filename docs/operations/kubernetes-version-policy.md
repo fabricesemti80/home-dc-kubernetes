@@ -81,8 +81,10 @@ unavailable.
 The upgrade task now requires `IP` and `VERSION` explicitly. For each node,
 after its gate, run `task talos:app:upgrade-node IP=<node-ip> VERSION=v1.14.7`.
 It selects the correct Image Factory prefix, uses the control-plane endpoint
-for the drain and skips a node already at the target to preserve its other
-boot slot. It does not orchestrate the next node or alter Kubernetes.
+for the drain. It skips a node only when it already runs the target version and
+the configured schematic, to preserve its other boot slot; a same-version node
+with a different schematic is upgraded to apply the extension change. It does
+not orchestrate the next node or alter Kubernetes.
 
 After each upgrade verify Talos version, `Ready` and schedulable Kubernetes
 node, expected kubelet, required extensions, `/var/mnt/longhorn` mount on
