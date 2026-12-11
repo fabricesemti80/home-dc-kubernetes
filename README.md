@@ -211,6 +211,12 @@ task bootstrap:network
 task talos:app:status # read-only Talos/Kubernetes versions and node readiness
 ```
 
+All four app-cluster nodes run Talos 1.14.7; Kubernetes remains on 1.36.6
+until a separately reviewed upgrade. Check live versions with
+`task talos:app:status`. The operator performed Talos upgrades one node at a
+time with `task talos:app:upgrade-node IP=<node-ip> VERSION=v1.14.7`; see the
+[health gates and recovery limits](docs/operations/kubernetes-version-policy.md#talos-1147-sequential-rollout-2026-12-11).
+
 ## ☸️ Stage 4: App Cluster GitOps
 
 The Helmfile bootstrap installs only foundational components. Argo CD remains
