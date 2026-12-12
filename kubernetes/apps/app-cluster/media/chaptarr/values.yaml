@@ -12,7 +12,7 @@ controllers:
       app:
         image:
           repository: docker.io/chaptarr/chaptarr
-          tag: "0.9.1000"
+          tag: "0.9.1001"
           digest: sha256:7bc5774c79bd6e2deb633dd8555116a672b56be03e2b756b29fb86bedd44944c
         env:
           TZ: Europe/London
