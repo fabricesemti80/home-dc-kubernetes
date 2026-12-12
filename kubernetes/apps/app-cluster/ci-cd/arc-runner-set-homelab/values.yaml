@@ -53,7 +53,7 @@ template:
       fsGroup: 123
     containers:
       - name: runner
-        image: ghcr.io/actions/actions-runner:latest@sha256:4037925f16bd0626196684aff1853dabd242675c82efe08f0a2d376694738d19
+        image: ghcr.io/actions/actions-runner:latest@sha256:f785cf777eff0c86b6b5fc77c12879a09f00f89a138ae3dba9a268b2203dac50
         command: ["/home/runner/run.sh"]
         securityContext:
           runAsNonRoot: true
