@@ -219,6 +219,40 @@ tasks:
       - test -f {{.INFRA_KUBECONFIG}}
       - which talosctl kubectl
 
+  infra:etcd-snapshot:
+    desc: Save a private infra-cluster etcd snapshot before a node upgrade
+    cmd: |
+      umask 077
+      mkdir -p {{.INFRA_DIR}}
+      talosctl --talosconfig {{.INFRA_TALOSCONFIG}} --nodes {{.INFRA_ENDPOINT}} --endpoints {{.INFRA_ENDPOINT}} etcd snapshot {{.INFRA_DIR}}/etcd-{{now | date "20060102-150405"}}.db
+    preconditions:
+      - test -f {{.INFRA_TALOSCONFIG}}
+      - which talosctl
+
+  infra:upgrade-node:
+    desc: Upgrade one physical infra node to Talos 1.14 [IP=required, VERSION=required]
+    requires:
+      vars: [IP, VERSION]
+    cmd: |
+      case '{{.IP}}' in
+        10.0.40.31|10.0.40.32) ;;
+        *) echo "Unknown infra-cluster node: {{.IP}}" >&2; exit 1 ;;
+      esac
+      case '{{.VERSION}}' in
+        v1.14.*) ;;
+        *) echo "Unsupported infra Talos installer for {{.VERSION}}" >&2; exit 1 ;;
+      esac
+      running=$(talosctl --talosconfig {{.INFRA_TALOSCONFIG}} --nodes {{.IP}} --endpoints {{.INFRA_ENDPOINT}} version --short | awk '/Tag:/ {print $2; exit}')
+      if [ "$running" = '{{.VERSION}}' ]; then
+        echo "{{.IP}} already runs {{.VERSION}}; preserving its other boot slot."
+        exit 0
+      fi
+      talosctl --talosconfig {{.INFRA_TALOSCONFIG}} --nodes {{.IP}} --endpoints {{.INFRA_ENDPOINT}} upgrade --image factory.talos.dev/metal-installer/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba:{{.VERSION}} --wait --timeout 15m
+    preconditions:
+      - test -f {{.INFRA_TALOSCONFIG}}
+      - test -f {{.INFRA_KUBECONFIG}}
+      - which talosctl kubectl
+
   generate-config:
     desc: Generate Talos configuration
     dir: '{{.TALOS_DIR}}'
