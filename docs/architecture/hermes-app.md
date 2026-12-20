@@ -6,6 +6,12 @@ The operator watches only the dedicated `hermes` namespace. The agent uses
 a service account without an API token and exposes an authenticated ClusterIP
 API for port-forwarding. Operator telemetry is disabled.
 
+The Argo Application has no automated sync: sync it by hand once the Doppler
+values exist. There is no HTTPRoute, Homepage entry or Cloudflare hostname;
+the API has no UI and external exposure was not requested. No network policy
+restricts the agent yet, so it can reach any in-cluster service. Limit egress
+to the inference endpoint, npm and GitHub before giving it real tools.
+
 Set these three values in Doppler `home-dc-kubernetes/apps` before the first
 sync. The starting profile uses OpenRouter's free NVIDIA Nemotron 3 Ultra.
 
@@ -14,6 +20,15 @@ sync. The starting profile uses OpenRouter's free NVIDIA Nemotron 3 Ultra.
 | `HERMES_LLM_ADDRESS` | `https://openrouter.ai/api/v1`           |
 | `HERMES_LLM_MODEL`   | `nvidia/nemotron-3-ultra-550b-a55b:free` |
 | `HERMES_LLM_API_KEY` | Dedicated OpenRouter API key             |
+
+`HERMES_LLM_*` reach the agent as environment through `envFrom` and as `${...}`
+references in the verbatim `config.yaml`, which Hermes expands when it loads
+the file. Hermes can write the expanded value back when it migrates its config
+(NousResearch/hermes-agent#11864), leaving the API key in plaintext on the
+`hermes-data` claim: treat that claim as secret-bearing. Read the
+operator-generated `API_SERVER_KEY` with
+`kubectl -n hermes get secret hermes -o jsonpath='{.data.API_SERVER_KEY}' | base64 -d`
+(confirm the Secret name on first sync).
 
 Switch to another OpenAI-compatible provider by updating the three values
 together. After Doppler updates `hermes/hermes-llm`, restart the Hermes pod
