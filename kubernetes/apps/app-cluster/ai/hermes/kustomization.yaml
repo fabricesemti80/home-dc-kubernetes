@@ -7,4 +7,5 @@ resources:
   - config/service-webapp.yaml
   - config/http-route.yaml
   - config/http-route-app.yaml
+  - config/http-route-app-internal.yaml
   - config/http-route-internal.yaml
