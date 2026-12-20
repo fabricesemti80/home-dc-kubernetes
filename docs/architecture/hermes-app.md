@@ -57,6 +57,12 @@ Hermes claim; do not commit its tokens. ChatGPT/Codex is built into Hermes and
 needs no plugin, but also requires an interactive OAuth login and a provider
 change. Neither subscription is authenticated by this PR.
 
+The `bin/claude` shim from npm is a stub: npm 12 skips install scripts, so the
+native binary is never copied over it ("native binary not installed"). The
+plugin command therefore points at the platform package's binary directly.
+Re-check this path when the pinned `@anthropic-ai/claude-code` version or the
+platform changes.
+
 ## Rollout and rollback
 
 -   [ ] Create the dedicated OpenRouter key and populate the three Doppler values.
@@ -66,7 +72,7 @@ change. Neither subscription is authenticated by this PR.
         completion with the operator-generated `API_SERVER_KEY`. Confirm the request
         succeeds and OpenRouter records usage under the free model ID.
 -   [ ] Verify the init container installed the pinned plugin and CLI, then run
-        `kubectl -n hermes exec hermes-0 -- /opt/data/.npm-packages/bin/claude --version`.
+        `kubectl -n hermes exec hermes-0 -- /opt/data/.npm-packages/lib/node_modules/@anthropic-ai/claude-code/node_modules/@anthropic-ai/claude-code-linux-x64/claude --version`.
 -   [ ] To roll back, revert the Git change first (self-heal recreates anything
         deleted by hand), then delete the HermesAgent while the operator is still
         running. Sync the parent before deleting the `hermes` Argo
