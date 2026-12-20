@@ -17,10 +17,11 @@ is reproducible with `task backups:credentials CLUSTER=...`: it verifies indepen
 repository-key copies, refuses a nonempty unkeyed repository, and provisions the
 marked `backrest_backup` read-only database login without rotating app users.
 
-| Cluster       | Internal UI                         | Doppler config | Native export      | Backrest DB plan |
-| ------------- | ----------------------------------- | -------------- | ------------------ | ---------------- |
-| app-cluster   | http://backrest.krapulax.home       | apps           | 00/06/12/18:20 UTC | :40              |
-| infra-cluster | http://backrest-infra.krapulax.home | infra          | 00/06/12/18:35 UTC | :55              |
+| Cluster         | Internal UI                         | Doppler config | Native export      | Backrest DB plan   |
+| --------------- | ----------------------------------- | -------------- | ------------------ | ------------------ |
+| app-cluster     | http://backrest.krapulax.home       | apps           | 00/06/12/18:20 UTC | :40                |
+| app-cluster AWX | http://backrest.krapulax.home       | apps           | 00/06/12/18:25 UTC | :45 (`app-awx-db`) |
+| infra-cluster   | http://backrest-infra.krapulax.home | infra          | 00/06/12/18:35 UTC | :55                |
 
 Native login: **admin**. Password: Doppler `BACKREST_ADMIN_PASSWORD` in the indicated
 config. Do not paste it into Git/issues. `task backups:ui CLUSTER=...` provides a
@@ -46,6 +47,9 @@ task backups:export CLUSTER=app-cluster APP=immich-db
 task backups:run CLUSTER=app-cluster PLAN=immich-db
 task backups:run CLUSTER=app-cluster PLAN=immich-originals
 task backups:run CLUSTER=app-cluster PLAN=backrest-config
+task backups:awx-credentials
+task backups:export CLUSTER=app-cluster APP=awx-db
+task backups:run CLUSTER=app-cluster PLAN=app-awx-db
 
 task backups:export CLUSTER=infra-cluster APP=litellm-db
 task backups:run CLUSTER=infra-cluster PLAN=litellm-db
@@ -64,6 +68,8 @@ an old artifact and claiming a new database capture. Native exporter failures
 leave the previous archive unchanged. Staging is private local storage, not
 plaintext NAS files. A lost staging PVC does not erase already encrypted snapshots.
 
+The AWX credential task requires local PostgreSQL administrative access in the AWX database pod. It creates a marked read-only backup role and escrows the operator-generated database password in Doppler without overwriting a different existing value. It does not rotate the application password. The AWX export authenticates using the escrowed recovery password before publishing and includes that password and `AWX_SECRET_KEY` only inside the private staging archive and encrypted snapshot. If the live database password changes, exports fail until the credential is reconciled deliberately; never silently replace a recovery key. A PostgreSQL 15 restore and isolated AWX credential recovery are still required before claiming tested recovery.
+
 List immutable IDs and restore a chosen point:
 
 ```sh
@@ -79,6 +85,61 @@ only your disposable restore directory after recording successful checks.
 
 ## Protecting and opting out apps
 
+## Issue #541 evidence ledger
+
+This is a gate, not evidence of completed recovery. Append one reviewed record
+per workload/class. Never include secret values, credentials, or private dumps.
+
+| Class/workload                           | Source point and UTC time                                                                                                                                                                                                                        | Exact source/restore versions                           | Isolation and checks                                                                                                                                                      | Outcome / blocker                                                                                                                                                                      |
+| ---------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Technitium DNS                           | Pending; exact instance and ownership not established here                                                                                                                                                                                       | Pending                                                 | Native settings/zone/auth import, isolated authentication and DNS checks                                                                                                  | Not accepted                                                                                                                                                                           |
+| Native media exports                     | Pending per application                                                                                                                                                                                                                          | Pending                                                 | Contents, isolated native import, authentication and functional settings checks                                                                                           | Not accepted                                                                                                                                                                           |
+| Cold-state recovery                      | Pending per workload and approved 03:00 UTC window                                                                                                                                                                                               | Pending                                                 | Writer/Argo coordination, graceful stop/capture/restart, isolated restore                                                                                                 | Not accepted                                                                                                                                                                           |
+| Immich compatible database/originals set | PG16 scratch rehearsal and stopped-source production migration documented in `2026-11-10-immich-postgres-16.md`. Candidate latest pre-rehearsal backup: #684, snapshot `a1a5d572…`, 2026-11-10 06:40 UTC; file restore #733 at 08:50 UTC uses it | PG16 rehearsal image: VectorChord 0.4.3, pgvector 0.8.1 | Note reports 3,518 assets in scratch rehearsal and 5,092 after production import. Originals restore #15 is Oct 30 snapshot `00e242…`, not a demonstrated PG16-matched set | PG16 DB import rehearsal documented; candidate Backrest source/restore recorded, but operations do not establish linkage to PG16 import; compatible PG16/originals set not established |
+| Proxmox VM scope and restore             | Operator confirmation pending                                                                                                                                                                                                                    | Pending                                                 | Confirm VM inclusion/exclusion and conduct an operator-reviewed restore test                                                                                              | Not accepted                                                                                                                                                                           |
+
+Do not promote a workload based solely on a successful scheduled backup, a file
+restore, or a PostgreSQL import rehearsal. Keep the evidence with the immutable
+snapshot IDs and verification output; redact paths or identifiers if they expose
+secrets.
+
+AWX PostgreSQL rehearsal, 2026-11-22 around 10:40 UTC: an isolated exporter using PostgreSQL 15 image digest `sha256:d1439579447ec189f609b74d1939671084b16dafd9ee3490547640cc0817bd04` produced a checksum-validated custom dump and included recovery secrets matching the live Kubernetes Secrets. The dump and roles were restored to isolated PostgreSQL 15 with original ownership and grants; all 294 migration rows matched, the restored admin password authenticated, and the archived AWX key decrypted a synthetic value generated by production AWX. A default-deny network policy blocked the scratch database's TCP connection to the production database; the AWX client policy allowed only the scratch database. The source contained no encrypted credential fields, so this is a synthetic key check, not a production credential decryption. This was an ephemeral staging export, **not a Backrest snapshot**; repeat from an immutable snapshot after deployment before accepting AWX recovery.
+
+AWX Backrest snapshot, 2026-11-22: native export, then `app-awx-db` backup at 10:53 UTC, snapshot `2643a8359035…`. Restore operation #1774 went to a fresh NAS directory; the archive passed its checksums and a full `pg_restore --file=/dev/null` read with the matching PostgreSQL 15 client. This proves the snapshot is readable and intact. The full import, admin login and key check were done earlier on the scratch export, not repeated on this snapshot. Scratch pod and directory removed.
+
+File restores, 2026-11-22 (latest successful snapshots, restored to fresh scratch NAS directories, all `STATUS_SUCCESS`; directories removed afterwards). These are file-existence checks only; content validity and application startup were not tested.
+
+| Plan                 | Snapshot (prefix) | Captured (UTC) | Files restored |
+| -------------------- | ----------------- | -------------- | -------------- |
+| `app-filebrowser`    | `d238b83b0c7f`    | 03:25          | 2              |
+| `app-chaptarr`       | `f24e9e16a840`    | 03:15          | 8              |
+| `app-audiobookshelf` | `c5e99e3a2a1c`    | 03:20          | 55             |
+
+Read-only `GetOperations` queries scoped to each configured plan with `lastN: 1000`
+found these additional file restores (all `STATUS_SUCCESS`, times UTC, 2026-11-10):
+
+| Config plan       | Restore operation IDs and start times          |
+| ----------------- | ---------------------------------------------- |
+| `app-sonarr`      | #734 08:50; #769 09:41; #774 09:47; #916 13:08 |
+| `app-radarr`      | #779 09:50; #784 09:57; #913 13:07             |
+| `app-prowlarr`    | #749 09:13; #754 09:24; #911 13:07             |
+| `app-jellyseerr`  | #759 09:28; #764 09:37; #910 13:07             |
+| `app-sabnzbd`     | #789 10:00; #794 10:07; #915 13:08             |
+| `app-qbittorrent` | #803 10:14; #912 13:07                         |
+| `app-recyclarr`   | #739 09:04; #744 09:10; #914 13:08             |
+| `app-jellyfin`    | #812 10:23; #909 13:06                         |
+| `app-freqtrade`   | #908 13:06                                     |
+
+These are Backrest file extractions only; none proves native application import,
+authentication, queue/resume correctness or cold-state consistency. Jellyseerr
+also has failed backup operations #41/#42 at 2026-10-31 06:31 UTC and #44/#45
+at 06:32 UTC; later scheduled backups and the file restores above succeeded.
+The `app-technitium-0` plan has successful backups (latest observed #342 at
+2026-11-11 02:30 UTC) but no restore operation in its queried history. The
+`app-autokuma` plan likewise has no restore operation. Neither establishes an
+application-level restore. The configured plans contain no separately identified
+cold-state restore operation, so cold recovery remains unproven.
+
 Application config is protected by default through Git, not Kubernetes labels.
 Each app has one entry in `kubernetes/apps/<cluster>/storage/app-protect/values.yaml`
 and a matching `app-<name>` plan in that cluster's `backrest/config/config.json`.
@@ -86,10 +147,23 @@ Design and limits: [architecture](../architecture/backrest.md#application-config
 
 Add a new app (protected):
 
-1. Add an entry: `name`, `namespace`, `node` (where the volume lives), `schedule`
-   (daily UTC cron, staggered, outside 03:00-04:00), and `claim` (PVC name) or
-   `hostPath`. Add `excludes` for caches/logs/regenerable data (fnmatch on a name
-   or relative path). Add `tolerations` for tainted nodes.
+1. Add an entry: `name`, `namespace`, `schedule` (daily UTC cron, staggered, outside
+   03:00-04:00), and `claim` (PVC name) or `hostPath`. Say where the job runs:
+   `node` for a node-local volume (`local-path`, `hostPath`: the node that holds the
+   data), or `selector` for a movable ReadWriteOnce volume (Longhorn): the app's pod
+   labels, e.g. `app.kubernetes.io/instance: <app>` and `app.kubernetes.io/controller: <app>`.
+   With `selector` the job is scheduled onto the node where the app's pod runs, because a
+   ReadWriteOnce volume is attached to one node at a time and a job on another node would
+   fail to mount it. If the app is scaled to zero the job stays `Pending` and the export goes
+   stale (the freshness hook then fails); set `protect: false` for an app that is intentionally
+   off. Add `excludes` for caches/logs/regenerable data (fnmatch on a name or relative path).
+   The job must also fit the node's CPU requests: on 2026-11-24 worker `k8s-wrkr-02` was at
+   99% requested CPU after the disk-retirement drains, so a reproduced `selector` job stayed `Pending`
+   until its 30-minute deadline (`DeadlineExceeded`, no pod logs) and `AppConfigExportStale`
+   fired. The job therefore requests only `10m` CPU (limit unchanged). If it recurs, check
+   `kubectl describe node` allocation and `kubectl -n <ns> describe pod -l job-name=<job>`
+   events for `Insufficient cpu`.
+   Add `tolerations` for tainted nodes.
 2. Copy an existing `app-<name>` plan in `config.json`: path
    `/backups/<cluster>/exports/<name>/current`, start hook checking `.captured-at`
    is newer than 1560 minutes, schedule about 90 minutes after the export.
@@ -125,7 +199,8 @@ directory; verify `SHA256SUMS`, `app`, `captured-at`, `database.json`, and fully
 the dump with the matching `pg_restore --file=/dev/null database.dump`.
 
 Use a fresh isolated PostgreSQL instance, never the live database. Immich needs
-the exact compatible vector-enabled image in its export CronJob; plain PG14 is
+the exact compatible vector-enabled image in its export CronJob (the PG17
+migration targets `17-vectorchord0.4.3-pgvector0.8.1`); plain PostgreSQL is
 not sufficient. LiteLLM needs compatible PG17. Initialize with the recorded
 `bootstrap_role` (currently `postgres`); preserve it for PG17 `GRANTED BY` semantics.
 Create other roles from `roles.sql`, omitting only the exact `CREATE ROLE` line
@@ -231,6 +306,34 @@ against the complete restored photo tree using the independently escrowed
 Keychain key. `--overwrite=never` is not used as content-readback evidence because
 it can skip existing files. Disposable SQL namespaces/PVC contents and successful
 restore scratch copies were removed after verification.
+
+The recovery operation history was queried read-only with `GetOperations`, scoped
+to each plan, `lastN: 1000`. Immich database plan successful file restores:
+
+-   Operation 11 restored snapshot `a05c8848…` on 2026-10-30 22:12 UTC (three
+    files, 33,146,880 bytes); this is the documented PG14 database-import source.
+-   Operation 684 backed up snapshot `a1a5d572…` at 2026-11-10 06:40 UTC;
+    restore operation 733 extracted that same snapshot at 08:50 UTC (three files,
+    33,566,720 bytes). This is the candidate latest pre-rehearsal snapshot; the
+    operation record does not link extraction to the PG16 import validation.
+-   Operations 847, 848 and 918 restored other DB-plan snapshots on
+    2026-11-10 10:35, 11:41 and 13:09 UTC respectively (three files each).
+    Operations 817 and 853 are also marked successful, but their snapshot IDs
+    were absent from the current `ListSnapshots` result. Snapshot restore
+    operations prove extraction only; they do not prove PostgreSQL import.
+-   Immich originals operation 15 restored snapshot `00e24288…` on
+    2026-10-30 22:19 UTC (27,929 files, 34,778,694,995 bytes). No later originals
+    restore operation appears in the queried plan history.
+
+The separate PG16 upgrade note documents an isolated PG16 rehearsal using the
+latest then-current DB snapshot (3,518 assets), followed by a stopped-source
+final export/import into production PG16 (5,092 assets). Operation 733 restored
+the candidate snapshot before the reported rehearsal, but the note does not
+explicitly tie that operation or snapshot ID to the PG16 import validation.
+The originals restore #15 is the Oct 30 snapshot, not a demonstrated PG16-matched
+set. The PG16 database-import rehearsal is documented, and Backrest file restore
+history is confirmed, but an isolated PG16 restore from a named snapshot paired
+with compatible originals is not proven by the available evidence.
 
 Restore-gated retirement completed separately on both clusters: legacy operators,
 K8up CRDs/policies and enumerated old repository paths are gone. New repositories

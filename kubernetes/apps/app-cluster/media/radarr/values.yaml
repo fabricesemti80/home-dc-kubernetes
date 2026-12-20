@@ -4,17 +4,15 @@ global:
 
 defaultPodOptions:
   automountServiceAccountToken: false
-  nodeSelector:
-    kubernetes.io/hostname: k8s-wrkr-03
 
 controllers:
   radarr:
-    strategy: RollingUpdate
+    strategy: Recreate
     containers:
       app:
         image:
           repository: lscr.io/linuxserver/radarr
-          tag: "6.4.4"
+          tag: "7.0.3"
         env:
           TZ: Europe/London
           PUID: "0"
@@ -52,9 +50,7 @@ service:
 persistence:
   config:
     type: persistentVolumeClaim
-    accessMode: ReadWriteOnce
-    storageClass: local-path
-    size: 2Gi
+    existingClaim: radarr-longhorn
     globalMounts:
       - path: /config
   media:

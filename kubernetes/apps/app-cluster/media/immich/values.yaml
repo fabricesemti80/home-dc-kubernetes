@@ -18,7 +18,7 @@ controllers:
       app:
         image:
           repository: ghcr.io/immich-app/immich-server
-          tag: "v3.3.5"
+          tag: "v3.4.2"
         env:
           TZ: Europe/London
           DB_HOSTNAME: immich-database
@@ -63,7 +63,7 @@ controllers:
       app:
         image:
           repository: ghcr.io/immich-app/immich-machine-learning
-          tag: "v3.3.5"
+          tag: "v3.4.2"
         env:
           TZ: Europe/London
         probes:
@@ -126,7 +126,7 @@ controllers:
       app:
         image:
           repository: ghcr.io/immich-app/postgres
-          tag: 14-vectorchord0.4.3-pgvectors0.2.0
+          tag: 17-vectorchord0.4.3-pgvector0.8.1
         env:
           TZ: Europe/London
           POSTGRES_USER: postgres
@@ -137,6 +137,9 @@ controllers:
                 key: IMMICH_DB_PASSWORD
           POSTGRES_DB: immich
           POSTGRES_INITDB_ARGS: --data-checksums
+          # Longhorn volumes are ext4 with a lost+found at the root, which initdb refuses to use as a data
+          # directory: keep the cluster in a subdirectory.
+          PGDATA: /var/lib/postgresql/data/pgdata
         probes:
           liveness: &db-probes
             enabled: true
@@ -201,29 +204,25 @@ persistence:
           - path: /external-library
             subPath: immich/library
             readOnly: true
+  # Longhorn claims defined in config/pvc-*-longhorn.yaml. Node pins above are kept in this change.
   model-cache:
     type: persistentVolumeClaim
-    accessMode: ReadWriteOnce
-    storageClass: local-path
-    size: 10Gi
+    existingClaim: immich-model-cache-longhorn
     advancedMounts:
       machine-learning:
         app:
           - path: /cache
   redis-data:
     type: persistentVolumeClaim
-    accessMode: ReadWriteOnce
-    storageClass: local-path
-    size: 2Gi
+    existingClaim: immich-redis-data-longhorn
     advancedMounts:
       redis:
         app:
           - path: /data
   postgres-data:
     type: persistentVolumeClaim
-    accessMode: ReadWriteOnce
-    storageClass: local-path
-    size: 20Gi
+    # Fresh PG17 data directory; retain the PG16 claim for rollback.
+    existingClaim: immich-postgres17-data-longhorn
     advancedMounts:
       database:
         app:

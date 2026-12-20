@@ -17,7 +17,7 @@ metadata:
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: local-path
+  storageClassName: longhorn
   resources:
     requests:
       storage: 5Gi
@@ -38,7 +38,7 @@ spec:
           provider: custom
           default: "${HERMES_LLM_MODEL}"
           base_url: "${HERMES_LLM_ADDRESS}"
-          key_env: HERMES_LLM_API_KEY
+          api_key: "${HERMES_LLM_API_KEY}"
       apiServer:
         enabled: true
         port: 8642

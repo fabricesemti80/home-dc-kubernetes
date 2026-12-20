@@ -13,7 +13,7 @@ spec:
   timeZone: UTC
   concurrencyPolicy: Forbid
   startingDeadlineSeconds: 3600
-  successfulJobsHistoryLimit: 3
+  successfulJobsHistoryLimit: 1
   failedJobsHistoryLimit: 3
   jobTemplate:
     spec:
@@ -26,8 +26,23 @@ spec:
         spec:
           restartPolicy: Never
           automountServiceAccountToken: false
+          {{- if .selector }}
+          {{- if .hostPath }}
+          {{- fail (printf "app-protect: %s uses hostPath, which is node-local: set node, not selector" .name) }}
+          {{- end }}
+          # Network-attached (RWO) volume that can move between nodes: run where the app's pod runs.
+          # A ReadWriteOnce volume is attached to one node at a time; a job on another node would fail to mount it.
+          affinity:
+            podAffinity:
+              requiredDuringSchedulingIgnoredDuringExecution:
+              - topologyKey: kubernetes.io/hostname
+                labelSelector:
+                  matchLabels:
+                    {{- toYaml .selector | nindent 22 }}
+          {{- else }}
           nodeSelector:
-            kubernetes.io/hostname: {{ .node }}
+            kubernetes.io/hostname: {{ required (printf "app-protect: %s needs node (node-local volume) or selector (movable volume)" .name) .node }}
+          {{- end }}
           {{- with .tolerations }}
           tolerations:
             {{- toYaml . | nindent 12 }}
@@ -53,7 +68,7 @@ spec:
                 drop: [ALL]
                 add: [CHOWN, DAC_OVERRIDE, FOWNER]
             resources:
-              requests: {cpu: 100m, memory: 128Mi}
+              requests: {cpu: 10m, memory: 128Mi}
               limits: {cpu: "1", memory: 512Mi}
             volumeMounts:
             - {name: source, mountPath: /source}
@@ -76,7 +91,7 @@ spec:
               capabilities:
                 drop: [ALL]
             resources:
-              requests: {cpu: 100m, memory: 128Mi}
+              requests: {cpu: 10m, memory: 128Mi}
               limits: {cpu: "1", memory: 512Mi}
             volumeMounts:
             - {name: stage, mountPath: /stage, readOnly: true}

@@ -23,15 +23,41 @@ yaml_json() {
 
 yaml_json kubernetes/apps/app-cluster/web/homepage/config/settings.yaml | jq -e '. != null' >/dev/null
 
-# Fresh workers have dedicated local volumes; never schedule on the controller.
+# No worker may provision on a retired local-path disk.
 yaml_json kubernetes/apps/app-cluster/storage/local-path/values.yaml | jq -e '
-  .nodePathMap[0].node == "DEFAULT_PATH_FOR_NON_LISTED_NODES"
-  and .nodePathMap[0].paths == []
-  and ([.nodePathMap[1:][] | select(.paths == ["/var/mnt/local-path-provisioner"]) | .node] | sort)
-    == ["k8s-wrkr-01-gpu", "k8s-wrkr-02", "k8s-wrkr-03"]
+  ([.nodePathMap[] | select(.node == "DEFAULT_PATH_FOR_NON_LISTED_NODES" and .paths == [])] | length) == 1
+  and (.nodePathMap | all(.paths == []))
   and .storageClass.reclaimPolicy == "Retain"
   and .storageClass.volumeBindingMode == "WaitForFirstConsumer"
 ' >/dev/null
+
+# Longhorn is the only default StorageClass; local-path must stay explicitly non-default.
+yaml_json kubernetes/apps/app-cluster/storage/local-path/values.yaml | jq -e '.storageClass.defaultClass == false' >/dev/null || {
+  echo "local-path must stay a non-default StorageClass (Longhorn is the default)." >&2
+  exit 1
+}
+yaml_json kubernetes/apps/app-cluster/storage/longhorn/values.yaml | jq -e '
+  .persistence.defaultClass == true
+  and .persistence.defaultClassReplicaCount == 3
+  and .persistence.reclaimPolicy == "Retain"
+  and .defaultSettings.defaultDataPath == "/var/mnt/longhorn"
+' >/dev/null || {
+  echo "Longhorn values must keep the default class, 3 replicas, Retain and the /var/mnt/longhorn data path." >&2
+  exit 1
+}
+yaml_json kubernetes/apps/app-cluster/storage/longhorn/config/namespace.yaml |
+  jq -e '.metadata.labels["pod-security.kubernetes.io/enforce"] == "privileged"' >/dev/null
+
+# Longhorn needs its dedicated SSD selector and kubelet bind mount on workers only.
+yaml_json talos/app/talconfig.yaml | jq -e '
+  (.worker.userVolumes | all(.name != "local-path-provisioner"))
+  and (.worker.userVolumes | map(select(.name == "longhorn"))[0].provisioning.diskSelector.match) == "!system_disk && disk.size > 400u * GiB"
+  and (.worker.patches | index("@./patches/worker/machine-longhorn.yaml")) != null
+  and ([.nodes[] | select(.controlPlane == false) | .talosImageURL | test("/(613e1592b2da41ae5e265e8789429f22e121aab91cb4deb6bc3c0b6262961245|fb73a1920c434ba8ec579d24f15097f18ffb171342b1c61f68c063d1b2b601c2)$")] | all)
+' >/dev/null || {
+  echo "Talos workers must omit the retired local-path volume and retain the Longhorn selector, bind mount patch and iscsi-tools schematics." >&2
+  exit 1
+}
 
 yaml_json kubernetes/apps/app-cluster/media/jellyfin/config/media-library-pv.yaml |
   jq -e '.kind == "PersistentVolume" and .metadata.name == "media-library-pv" and .spec.persistentVolumeReclaimPolicy == "Retain" and .spec.nfs.server == "10.0.40.2" and .spec.nfs.path == "/media" and .spec.claimRef.name == "media-library-pvc"' >/dev/null
@@ -57,4 +83,4 @@ yaml_json kubernetes/argo/apps/app-cluster/network/cloudflare-dns.yaml |
 
 python3 -m unittest discover -s tests -p 'test_*.py'
 
-echo "Validation passed: required files, tunnel ingress, manual DNS and local-path/NFS safeguards."
+echo "Validation passed: required files, tunnel ingress, manual DNS and local-path/NFS/Longhorn safeguards."

@@ -91,10 +91,45 @@ Planned pod paths:
 -   `jellyseerr`
     -   `/app/config` on local-path
 -   `jellyfin`
-    -   `/config` and `/cache` on local-path
+    -   `/config` (application state) and `/cache` (discardable transcodes) on separate Longhorn claims
     -   `/data` on NFS
-    -   `/transcode` on an in-memory `emptyDir`
-    -   scheduled on `k8s-wrkr-01-gpu` with `runtimeClassName: nvidia` and `nvidia.com/gpu: "1"` once the device plugin is ready
+    -   `/transcode` is an unused 8 GiB memory-backed `emptyDir`; do not select it for full-length 4K films
+    -   scheduled on `k8s-wrkr-01-gpu` with `runtimeClassName: nvidia` and `nvidia.com/gpu: "1"`
+
+### Jellyfin transcode scratch (2026-12-09)
+
+Assumptions: a 2h35m 4K HEVC film at 82 Mb/s can produce roughly 95 GiB of HLS
+segments if Jellyfin retains the full stream. The GPU can decode HEVC, but the
+server-owned hardware decoding setting must include `hevc` and 10-bit HEVC.
+The live server wrote segments under `/config/cache/transcodes`, filling the
+30 GiB config claim despite an empty `/cache` claim. Jellyfin's throttling and
+segment deletion were both disabled; even when enabled, fast remuxes can outrun
+cleanup, so an 8 GiB RAM volume is not a safe fallback.
+
+Increase the existing discardable `jellyfin-cache-longhorn` claim from 20 GiB
+to 120 GiB (the Longhorn class permits online expansion). Only the cache claim
+grows; it is not enrolled in Backrest. With three replicas, the additional
+100 GiB reserves up to 300 GiB across workers. The weekly cleanup removes
+only files older than two days instead of deleting active segments.
+
+**Manual app setting, after the expanded claim reports 120 GiB:** in Jellyfin
+Dashboard → Playback → Transcoding, set the transcoding temporary path to
+`/cache/transcodes`, enable throttling and segment deletion, then save. Keep
+HEVC/10-bit HEVC hardware decoding enabled. Do not change the path while a
+stream is active. Jellyfin owns these settings in its persisted config; the
+GitOps chart does not manage them.
+
+Validate the PVC and filesystem report 120 GiB, start a 4K playback and check
+the FFmpeg command writes `/cache/transcodes`, decode uses CUDA, speed stays
+above 1×, and `/config/cache/transcodes` stops growing. Watch free space during
+both transcoding and remuxing; concurrent streams can still exceed 120 GiB.
+Once no sessions use the old path, remove its stale segments through Jellyfin's
+own cleanup or a reviewed manual cleanup, not during playback.
+
+Rollback: change the transcoding temporary path back to its prior value and
+disable throttling/deletion if they interfere with playback. The enlarged PVC
+cannot be shrunk in place; reclaiming capacity requires an offline replacement
+claim and copy. No application-state or media volume is changed.
 
 ## 📌 API-Key Automation Direction
 
@@ -152,6 +187,65 @@ already exist or can be created on the NFS server before workloads start.
 -   `jellyseerr` serves its UI and can reach Jellyfin, Sonarr, and Radarr over the configured URLs
 -   `jellyfin` serves its UI, can see `/data`, and reports `Healthy` at `/health`
 -   GPU transcode is verified in Jellyfin logs once `nvidia.com/gpu` is available
+
+## Ebook and audiobook services
+
+Chaptarr imports ebooks and audiobooks into the NAS library. Audiobookshelf reads those files via read-only mounts and stores accounts, playback progress and metadata on Longhorn. Both run on the app cluster in the existing `media` namespace.
+
+| App            | Public URL                            | Internal URL                          | Storage                                              |
+| -------------- | ------------------------------------- | ------------------------------------- | ---------------------------------------------------- |
+| Chaptarr       | `https://chaptarr.krapulax.dev`       | `http://chaptarr.krapulax.home`       | Longhorn config, NAS library and completed downloads |
+| Audiobookshelf | `https://audiobookshelf.krapulax.dev` | `http://audiobookshelf.krapulax.home` | Longhorn config and metadata, read-only NAS library  |
+
+```mermaid
+flowchart TD
+    Indexers --> Chaptarr
+    Downloaders["SABnzbd / qBittorrent"] --> Chaptarr
+    Chaptarr --> NAS["NAS ebook and audiobook folders"]
+    NAS --> Audiobookshelf
+```
+
+The external HTTPRoutes declare both public DNS names with `external-apps.krapulax.dev` as their target. The existing Cloudflare ExternalDNS controller can publish them while its Argo sync policy stays manual. Technitium ExternalDNS publishes the internal names. Both public routes rely on the apps' own logins, equivalent to bypassing Cloudflare Access. That lets Audiobookshelf native clients log in directly. Each app receives its first admin username and password from a dedicated Doppler-managed Secret and uses its loopback API to create the account on fresh storage. Readiness checks keep both routes from serving the apps until Chaptarr requires authentication everywhere and Audiobookshelf has a root user. The two Argo applications sync after the existing apps so startup cannot hold up earlier waves.
+
+### Setup and validation
+
+1. On the NAS, create `books` and `audiobooks` at the root of the existing media export. Give UID/GID `1000:1000` write access to those two directories and verify that Chaptarr can read completed downloads and remove imported Usenet jobs. Ensure downloader-created book category folders and files grant that access. Keep unrelated media directories out of these permissions changes.
+2. Before Argo syncs the apps, add the four [admin credential keys](../secrets-and-env-vars.md#doppler-runtime-secrets-app-cluster-home-dc-kubernetesapps) to `home-dc-kubernetes/apps` in Doppler. After sync, check that both deployments become ready. Sign in with the corresponding credentials and verify that an anonymous request receives a login or authorization challenge. The bootstrap keeps existing accounts on restart and restore. Rotate an existing login in its app and update the matching Doppler values together.
+3. In Chaptarr, create separate book and audiobook root folders at `/books` and `/audiobooks`. Add indexers that carry book categories and configure `sabnzbd.media.svc.cluster.local:8080` and/or `qbittorrent.media.svc.cluster.local:8080`. Use dedicated download categories such as `ebooks` and `audiobooks` under `/downloads`. Both clients and Chaptarr see completed files at the same path. Separate mounts mean torrent imports may copy files while the original remains available for seeding.
+4. In Audiobookshelf, add libraries pointing at `/audiobooks` and `/books`. Give listeners their own accounts. Verify an authorized test download imports, appears in the correct library, and can be opened or played from a client outside the LAN.
+5. Check that both HTTPRoutes per app are accepted and have resolved backends. Run `dig @1.1.1.1 +short chaptarr.krapulax.dev` and `dig @1.1.1.1 +short audiobookshelf.krapulax.dev` for public resolution. If either public name is missing, check Cloudflare ExternalDNS reconciliation. If the controller is unavailable, create only the missing proxied CNAMEs with target `external-apps.krapulax.dev` in Cloudflare, keeping the shared DNS application's manual sync gate in place. Verify the `.home` names against Technitium and confirm the two app-protect exports and Backrest plans succeed.
+
+#### Completed-book download permissions
+
+SABnzbd currently runs as UID/GID 0 while Chaptarr runs as UID/GID 1000. The
+shared `/downloads/ebooks` and `/downloads/audiobooks` directories need group
+1000 and group write access, including existing job directories. Apply only to
+these book categories, not the other shared media paths. For example, through
+SABnzbd's existing mount (the operator's app-cluster kubeconfig is required):
+
+```sh
+kubectl -n media exec deploy/sabnzbd -c app -- sh -ec '
+  for dir in /downloads/ebooks /downloads/audiobooks; do
+    test -d "$dir"
+    chgrp -R 1000 "$dir"
+    chmod -R g+rwX "$dir"
+    find "$dir" -type d -exec chmod g+s {} +
+  done
+'
+```
+
+The setgid bit makes new children inherit group 1000, but an extractor may
+override ownership or modes. Verify a new completed download's directory and
+files, and confirm an actual Chaptarr import and Audiobookshelf scan; a write
+test on the category root alone does not prove an import works. Avoid deleting
+duplicate download directories until Chaptarr's queue and seeding state have
+been checked. Changing group permissions grants group 1000 write access to
+these trees; restore previous permissions from recorded metadata or backup if
+rolling back.
+
+### Rollback
+
+Remove the two apps and their routes through Argo, then verify ExternalDNS removes their records. Remove any CNAMEs that were created manually. Keep the retained Longhorn claims and NAS book folders for recovery. Remove their app-protect and Backrest plans together if retiring both workloads.
 
 ## 📝 Container Image Pinning (2026-09-30)
 

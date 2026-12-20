@@ -9,19 +9,19 @@ releases:
   - name: cilium
     namespace: kube-system
     chart: oci://quay.io/cilium/charts/cilium
-    version: 1.20.4
+    version: 1.20.5
     values: ['../../kubernetes/apps/app-cluster/kube-system/cilium/values.yaml']
 
   - name: coredns
     namespace: kube-system
     chart: oci://ghcr.io/coredns/charts/coredns
-    version: 1.50.0
+    version: 1.50.8
     values: ['../../kubernetes/apps/app-cluster/kube-system/coredns/values.yaml']
 
   - name: spegel
     namespace: kube-system
     chart: oci://ghcr.io/spegel-org/helm-charts/spegel
-    version: 0.8.1
+    version: 0.8.2
     values: ['../../kubernetes/apps/app-cluster/kube-system/spegel/values.yaml']
     needs: ['kube-system/coredns']
 
@@ -35,6 +35,6 @@ releases:
   - name: argo-cd
     namespace: argo-system
     chart: oci://ghcr.io/argoproj/argo-helm/argo-cd
-    version: 10.11.6
+    version: 10.20.2
     values: ['../../kubernetes/apps/app-cluster/argo-system/argo-cd/values.yaml']
     secrets: ['../../kubernetes/apps/app-cluster/argo-system/argo-cd/values.sops.yaml']

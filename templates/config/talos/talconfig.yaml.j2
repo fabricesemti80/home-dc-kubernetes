@@ -32,7 +32,7 @@ nodes:
     #% endif %#
     machineSpec:
       secureboot: #{ (true if item.secureboot else false) | string | lower }#
-    talosImageURL: factory.talos.dev/installer#{ "-secureboot" if item.secureboot | default(false, true) }#/#{ item.schematic_id }#
+    talosImageURL: factory.talos.dev/metal-installer#{ "-secureboot" if item.secureboot | default(false, true) }#/#{ item.schematic_id }#
     controlPlane: #{ (item.controller) | string | lower }#
     networkInterfaces:
       - deviceSelector:
@@ -135,15 +135,21 @@ patches:
   - "@./patches/global/#{ file | basename }#"
 #% endfor %#
 
-# Dedicated worker data disks, never the Talos system disk.
+# Longhorn uses the passed-through ~465 GiB SSD (scsi2), not the system disk.
 worker:
   userVolumes:
-    - name: local-path-provisioner
+    - name: longhorn
       provisioning:
         diskSelector:
-          match: "!system_disk"
-        minSize: 80GiB
-        maxSize: 90GiB
+          match: "!system_disk && disk.size > 400u * GiB"
+        minSize: 400GiB
+        grow: true
+#% if (nodes | selectattr('controller', 'equalto', False) | list | length) and (talos_patches('worker') | length) %#
+  patches:
+#% for file in talos_patches('worker') %#
+    - "@./patches/worker/#{ file | basename }#"
+#% endfor %#
+#% endif %#
 
 #% for file in talos_patches('controller') %#
 #% if loop.index == 1 %#
@@ -153,14 +159,3 @@ controlPlane:
 #% endif %#
     - "@./patches/controller/#{ file | basename }#"
 #% endfor %#
-
-#% if (nodes | selectattr('controller', 'equalto', False) | list | length) and (talos_patches('worker') | length) %#
-#% for file in talos_patches('worker') %#
-#% if loop.index == 1 %#
-# Worker patches
-worker:
-  patches:
-#% endif %#
-    - "@./patches/worker/#{ file | basename }#"
-#% endfor %#
-#% endif %#

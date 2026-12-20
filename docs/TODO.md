@@ -15,18 +15,65 @@ This document captures architectural and automation work that is intentionally d
 
 ## ☸️ Upgrade Talos to 1.14 and plan the Kubernetes version path
 
-Renovate proposed kubelet `v1.37.2`, but Talos 1.13 supports Kubernetes 1.31 to 1.36 only: `talosctl upgrade-k8s --to 1.37.2` is refused ("version of Kubernetes 1.37.2 is too new to be used with Talos 1.13.8"; the 1.13 client says `unsupported upgrade path 1.36->1.37`). Talos 1.13 is also out of community support now that 1.14 is released (latest `v1.14.5`). Current state: app-cluster Talos `v1.13.8` with Kubernetes `v1.36.3` (one control plane, so one etcd member), infra-cluster Talos `v1.13.6` with Kubernetes `v1.36.2`.
+Renovate proposed kubelet `v1.37.2`, but Talos 1.13 supports Kubernetes 1.31 to 1.36 only: `talosctl upgrade-k8s --to 1.37.2` is refused ("version of Kubernetes 1.37.2 is too new to be used with Talos 1.13.8"; the 1.13 client says `unsupported upgrade path 1.36->1.37`). Talos 1.13 is also out of community support now that 1.14 is released (latest `v1.14.5`). Current state: app-cluster Talos `v1.13.12` on all four nodes with Kubernetes `v1.36.6` (both upgraded on 2026-11-09, see the [procedure](operations/kubernetes-version-policy.md#upgrading-the-app-cluster-nodes); one control plane, so one etcd member), infra-cluster Talos `v1.13.6` with Kubernetes `v1.36.2`.
 
-Talos 1.14 supports Kubernetes 1.33 to 1.37, but the platform does not yet: Cilium 1.20 (latest `v1.20.4`), cert-manager 1.21 (latest `v1.21.3`) and Envoy Gateway 1.9 document support through 1.36 only. Stay on Kubernetes 1.36.x (a `--to 1.36.6` dry run passes on both clusters) and revisit 1.37 once those releases add it.
+Talos 1.14 supports Kubernetes 1.33 to 1.37, but the platform does not yet: Cilium 1.20 (latest `v1.20.4`), cert-manager 1.21 (latest `v1.21.3`) and Envoy Gateway 1.9 document support through 1.36 only. Stay on Kubernetes 1.36.x (the app-cluster is on 1.36.6; a `--to 1.36.6` dry run passes on the infra-cluster) and revisit 1.37 once those releases add it.
 
 ### 🔹 Completion criteria
 
 -   fix the repo before upgrading the app-cluster configuration: `talhelper` (3.1.13 in the dev shell, 3.1.17 in nixpkgs) cannot generate Talos 1.14.5 configs. The five conflicts are `.machine.network.nameservers`, `.cluster.apiServer`, `.cluster.controllerManager`, `.cluster.scheduler` and `.cluster.proxy` (migrate to `ResolverConfig`, `KubeAPIServerConfig`, `KubeControllerManagerConfig`, `KubeSchedulerConfig` and `KubeProxyConfig`), and the `$patch: delete` of `cluster.apiServer.admissionControl` in `talos/app/patches/controller/cluster.yaml` fails under the 1.14 contract. The OS upgrade itself does not need this, because existing `v1alpha1` configs keep working on 1.14 (documented, not yet tested here);
--   the infra-cluster installs from `ghcr.io/siderolabs/installer`, which has no 1.14 tag. Use `factory.talos.dev/metal-installer/<schematic-id>:v1.14.5` (the app-cluster nodes already use the Image Factory with schematic `3765...` for plain nodes and `af8eb8...` for the GPU worker, which carries the NVIDIA LTS extensions) and update `machine.install.image` for the infra-cluster as well;
+-   the infra-cluster installs from `ghcr.io/siderolabs/installer`, which has no 1.14 tag. Use `factory.talos.dev/metal-installer/<schematic-id>:v1.14.5` (the app-cluster nodes already use the Image Factory: `3765...` for the control plane, `613e15...` for workers 02/03 and `fb73a1...` for the GPU worker, which carries the NVIDIA LTS extensions; all workers include the Longhorn `iscsi-tools`/`util-linux-tools` extensions, see `talos/README.md`) and update `machine.install.image` for the infra-cluster as well;
 -   fix the Renovate hints in `talos/app/talenv.yaml`: `talosVersion` tracks the ghcr installer and so can never see 1.14 (switch to `siderolabs/talos` GitHub releases), and add an upper bound below 1.37 for `kubernetesVersion` until the platform supports it;
 -   upgrade the dev shell (`talosctl` 1.14.5 is in nixpkgs-unstable; the lock pins 1.13.5) after the node upgrades, and note that `talosctl upgrade-k8s` rewrites live component images, so keep `kubernetesVersion` in `talenv.yaml` in step;
 -   upgrade Talos one node at a time with an etcd snapshot first: workers, then the GPU worker (verify the NVIDIA driver and a Jellyfin transcode), then the control plane (the API is unavailable while the single control plane reboots). On the infra-cluster confirm both Technitium instances are Ready between nodes. Roll back with `talosctl rollback`;
 -   then run `talosctl upgrade-k8s --to 1.36.x` with the 1.14 client, using `--dry-run` first.
+
+## 📈 Collect per-pod resource usage and right-size memory limits
+
+Container metrics (cAdvisor) and kubelet volume metrics are not collected in either cluster because the Talos kubelet serving certificates are not signed by the cluster CA, and the monitoring stack deliberately does not skip TLS verification (see `docs/architecture/victoriametrics.md`). Without per-pod usage, limits cannot be lowered safely: on 2026-11-03 `k8s-wrkr-03` had about 150% memory limits (running pods only) while the node itself used 16-25% of its memory.
+
+### 🔹 Completion criteria
+
+-   establish a verified kubelet scrape path (trusted serving certificates or an authenticated proxy with RBAC), without `insecureSkipVerify`;
+-   re-vendor the Kubernetes dashboard (Grafana 15661) so its cAdvisor panels show data, and re-check the pruned panels;
+-   review the largest memory limits against measured usage; set limits close to requests only where usage supports it;
+-   revisit the Argo CD dashboard (14584) separately: Argo CD v3.5.6 exposed no `argocd_app_*` series on 2026-11-02.
+
+## 💾 Test Proxmox CSI volumes for pods that need to move between workers
+
+Most app volumes are `local-path` and bound to the worker that first used them, which blocks rebalancing. The Proxmox CSI plugin may allow a volume on a local ZFS pool to detach from one worker VM and attach to another on the same Proxmox host; that is community-reported only and is not yet proven here. Per `home-dc-terraform`'s `nodes.auto.tfvars` the worker disks currently sit on `local-hdd`, the old 4 TB HDD, so a `local-nvme` StorageClass would also take load off that drive.
+
+### 🔹 Completion criteria
+
+-   create a scoped Proxmox API token for the plugin (Doppler, plus `docs/secrets-and-env-vars.md`);
+-   install the plugin with a `local-nvme` StorageClass and the node topology labels it needs;
+-   run a throwaway PVC test: write data, cordon the node, recreate the pod on another worker, confirm the data and the attach/detach time;
+-   confirm how Proxmox VM backups treat the attached CSI disks, and keep Backrest as the real backup;
+-   if the test fails, drop the plan and reconsider (the decision depends on this test).
+
+## 🚚 Move stateful pods off `k8s-wrkr-03`
+
+Nine pods on `k8s-wrkr-03` are tied to node-local volumes. The largest are `immich-machine-learning` (1 GiB requested) and `sabnzbd` (512 MiB, after its memory fix); the rest are small. Moving one means restoring its data onto another worker's volume and changing its `nodeSelector`.
+
+### 🔹 Completion criteria
+
+-   do this after the Proxmox CSI test above, or by restoring from a fresh Backrest snapshot onto a new `local-path` volume on the target worker;
+-   move one app per change, keep the old volume (`Retain`) until the app is verified, and document rollback;
+-   re-check node requests with the corrected dashboard (`docs/architecture/workload-placement.md`) before and after.
+
+## 🐘 Immich database: PostgreSQL 14 → 16 (done 2026-11-10, before the 2026-11-12 final release)
+
+Done: see [the operations note](operations/2026-11-10-immich-postgres-16.md). Remaining: delete the PG14 rollback volume `immich-postgres-data-longhorn` after a few days of normal running (and its entry in `kubernetes/apps/app-cluster/media/immich/config/kustomization.yaml`).
+
+## 🎞️ Plan the Jellyfin 12 upgrade
+
+Jellyfin is pinned to `lscr.io/linuxserver/jellyfin:10.11.11`; upstream is at 12.4 (linuxserver `latest` carries `12.4ubu2604-ls58`). Direct upgrades from 10.11.x are supported, but the 12.0 release notes say the database changes prevent rolling back without a full restore, that all non-built-in plugins should be removed first, that a full library scan is required afterwards, and that legacy `/emby/*` and `/mediabrowser/*` routes and legacy authorization were removed (old third-party clients may stop working).
+
+### 🔹 Completion criteria
+
+-   take a Backrest snapshot of `/config` and test the migration on a copy of the config volume first (as done for Seerr), including the NVIDIA hardware transcoding settings on the GPU worker;
+-   check client compatibility (the apps and TVs in use) and the Seerr, Sonarr and Radarr integrations against the 12.x API;
+-   run it in a maintenance window, then a full library scan, and document the restore path.
 
 ## ☁️ Validate ExternalDNS upgrades before re-enabling Renovate
 

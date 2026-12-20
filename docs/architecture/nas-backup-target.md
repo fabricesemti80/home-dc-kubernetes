@@ -50,10 +50,59 @@ Pre-merge retirement evidence: the preparation task completed against live infra
 
 Post-merge evidence (2026-10-29): both permanent Argo Applications are Synced/Healthy and both `backups/k8s-backup` claims are Bound. Their encrypted backup/check/restore probes passed and removed their test Jobs/repositories. The four retired Application registrations were removed without cascade because the parent's global `Prune=false` deliberately skipped them. Ordered live retirement completed: no remaining Kestra/KubeVirt runtime pods, KubeVirt/CDI CRDs or associated webhooks; both Kestra PVCs remain Bound to their original retained PVs. Kestra used its configured 360-second shutdown grace; the procedure now waits for pod deletion before checking completion and budgets at least the configured grace plus 60 seconds. Parent `apps` and all child Applications reported Healthy after convergence. These are target and retirement checks, not evidence of scheduled application backups.
 
+### Live reconciliation (2026-11-09, issue #555)
+
+Read-only check against infra-cluster, ~11 days after the retirement. Git
+registrations being gone was not taken as proof; each item below was queried.
+
+Removed (verified absent):
+
+-   No Kestra, VersityGW, KubeVirt, CDI or Manager pods in any namespace.
+-   No `*kubevirt*`/`*cdi*` CRDs, validating/mutating webhooks, APIServices,
+    ClusterRoles/ClusterRoleBindings or PriorityClasses.
+-   No Kestra/KubeVirt/CDI Argo Applications; all 56 Applications on the
+    Argo controller (app-cluster) are Synced/Healthy.
+-   No `DopplerSecret` CRs for Kestra/VersityGW remain in
+    `doppler-operator-system`.
+-   Namespaces have no `metadata.finalizers` and are `Active` (only the
+    standard `spec.finalizers: [kubernetes]`), so nothing is stuck.
+
+Operator-authorized cleanup (2026-11-09, done by the agent with the
+operator's explicit approval; Kubernetes objects only, no Talos or node
+changes, nothing in Doppler or on the NAS):
+
+| Step          | Deleted / changed                                                                                                                                                                                                                                                  | Evidence                                                                                                                                                                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Node residue  | 511 `*.node.kubevirt.io/*` labels on infra-cp-01 and 327 on infra-wk-01; annotations `kubevirt.io/heartbeat` and `kubevirt.io/ksm-handler-managed` on both; `devices.kubevirt.io/{kvm,tun,vhost-net,sev}` from `status.capacity` and `status.allocatable` on both. | After 20 s: 0 KubeVirt labels, annotations and extended resources on either node; both nodes `Ready`.                                                                                                                                   |
+| Leases        | `kubevirt/{61e1d0f4.kubevirt.io,virt-controller,virt-operator}`, `cdi/{cdi-controller-leader-election-helper,cdi-operator-leader-election-helper}` (holders were long-gone pods).                                                                                  | Deleted; namespaces removed afterwards.                                                                                                                                                                                                 |
+| Stale Secrets | `kestra/{kestra-basic-auth,kestra-homelab-ops,kestra-postgres,versitygw-root}`; Pulse `DopplerSecret`s `doppler-operator-system/{pulse-agent-token,pulse-secrets}` and their `monitoring/{pulse-agent-token,pulse-secrets}` Secrets.                               | Before deletion: no pod or workload template, ConfigMap (Backrest/app-protect config), Argo Application or Git manifest referenced them; none had owners or finalizers. Afterwards: none listed. The Doppler projects were not touched. |
+| Namespaces    | `kubevirt`, `kubevirt-lab`, `kubevirt-manager`, `cdi`, `kestra`.                                                                                                                                                                                                   | All `NotFound`; no namespace `Terminating`. Both Kestra PVs are `Released` with `Retain`; local-path-provisioner logged no delete. All 56 Argo Applications Synced/Healthy afterwards.                                                  |
+
+### Retained volumes deleted (2026-11-11, issue #562)
+
+The three `Released` infra-cluster PVs left by retired or replaced workloads were deleted, object and on-disk directory, on `infra-cp-01`. This is **irreversible: there is no rollback**. Only an existing Backrest snapshot could restore covered data, and none was established for these directories. The operator approved the deletion on 2026-11-09 (issue) and again on 2026-11-11.
+
+| Former claim                | PV                                         | Capacity | Directory under `/var/local-path-provisioner`                      | Why unused                                                                                                           |
+| --------------------------- | ------------------------------------------ | -------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `kestra/data-versitygw-0`   | `pvc-fd07c4d1-8b6e-41b4-b620-e7da2d24387b` | 20Gi     | `pvc-fd07c4d1-8b6e-41b4-b620-e7da2d24387b_kestra_data-versitygw-0` | Kestra retired, namespace deleted (#555); about 250 MB used at the last read-only check                              |
+| `kestra/kestra-postgres`    | `pvc-f966ded9-9ade-46a9-a226-878444653d1d` | 10Gi     | `pvc-f966ded9-9ade-46a9-a226-878444653d1d_kestra_kestra-postgres`  | Kestra retired; used size not measurable (permission denied)                                                         |
+| `ai/litellm-postgres` (old) | `pvc-7f6beb16-162f-4b3a-be3a-dd5f20e66542` | 10Gi     | `pvc-7f6beb16-162f-4b3a-be3a-dd5f20e66542_ai_litellm-postgres`     | Replaced: the live claim is Bound to `pvc-70207c00-0e3b-4a13-b325-2bbb35f477f4`; LiteLLM has its own Backrest export |
+
+Method (infra kubeconfig `.private/infra-cluster/kubeconfig` only, never the app-cluster one):
+
+1. Recheck each PV live: phase `Released`, `Retain`, `hostPath` parent `/var/local-path-provisioner`, directory name starting with the PV name.
+2. `kubectl delete pv <name>`.
+3. A short-lived pod pinned to `infra-cp-01`, mounting only `/var/local-path-provisioner` at `/data`, ran `test -d /data/<exact basename> && rm -rf -- /data/<exact basename> && test ! -e /data/<exact basename>`; then the pod was deleted. Never a glob, never the parent.
+4. Verified: no `Released` PV remains and the helper pods are gone.
+
+The helper pod must run in the `local-path-storage` namespace (PodSecurity `privileged`). In `default` (baseline) the API rejects `hostPath` volumes; the first attempt failed that way after the PV objects were already deleted, so the directories were removed by the retry. The Freqtrade PV (#551) was out of scope.
+
 ## Next actions
 
 -   [x] Install retained NAS claims and verify encrypted target backup/restore on both clusters; move disposable smoke to non-root UID `1004`.
 -   [x] Retire the approved Kestra/KubeVirt/CDI/Manager workloads while preserving the two Kestra claims.
+-   [x] Remove retirement residue and the five namespaces, keeping both Kestra PVs `Retain`/`Released` (2026-11-09, #555).
+-   [x] Delete the three `Released` infra-cluster PVs and their directories (2026-11-11, #562; see the record above, no rollback).
 -   [x] Verify root-only squash, UID `1004` encrypted target backup/restore and unrelated UID `65534` write denial on both clusters.
 -   [x] Deploy and verify the [Backrest replacement](backrest.md); complete database/original recovery checks and restore-gated legacy retirement on both clusters (2026-10-30).
 -   [ ] Add and restore-test an independent offsite copy; the NAS target is not offsite protection.

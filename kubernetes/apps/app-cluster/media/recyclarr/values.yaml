@@ -4,17 +4,16 @@ global:
 
 controllers:
   recyclarr:
-    strategy: RollingUpdate
+    strategy: Recreate
     annotations:
       reloader.stakater.com/auto: "true"
     containers:
       app:
         image:
           repository: ghcr.io/recyclarr/recyclarr
-          tag: "8"
+          tag: "9"
         env:
           TZ: Europe/London
-          CRON_SCHEDULE: "0 4 * * *"
           SONARR_URL: http://sonarr.media.svc.cluster.local:8989
           RADARR_URL: http://radarr.media.svc.cluster.local:7878
         envFrom:
@@ -37,15 +36,11 @@ defaultPodOptions:
     runAsUser: 0
     runAsGroup: 0
     fsGroup: 0
-  nodeSelector:
-    kubernetes.io/hostname: k8s-wrkr-03
 
 persistence:
   config:
     type: persistentVolumeClaim
-    accessMode: ReadWriteOnce
-    storageClass: local-path
-    size: 1Gi
+    existingClaim: recyclarr-longhorn
     globalMounts:
       - path: /config
   config-file:
@@ -54,4 +49,7 @@ persistence:
     globalMounts:
       - path: /config/configs/recyclarr.yml
         subPath: recyclarr.yml
+        readOnly: true
+      - path: /config/settings.yml
+        subPath: settings.yml
         readOnly: true

@@ -20,6 +20,9 @@ spec:
         spec:
           restartPolicy: OnFailure
           automountServiceAccountToken: false
+          # A Longhorn volume attaches to one node at a time: run where Jellyfin runs (GPU pin).
+          nodeSelector:
+            kubernetes.io/hostname: k8s-wrkr-01-gpu
           containers:
             - name: cleanup
               image: busybox:1.38
@@ -27,9 +30,9 @@ spec:
                 - /bin/sh
                 - -c
                 - |
-                  echo "Cleaning stale transcodes..."
-                  rm -rf /cache/transcodes/*
-                  echo "Done."
+                  # Do not delete recent segments: playback may still reference them.
+                  # BusyBox find -mtime +2 selects files at least three days old.
+                  find /cache/transcodes -type f -mtime +2 -exec rm -f {} \;
               resources:
                 requests:
                   cpu: 10m
@@ -43,4 +46,4 @@ spec:
           volumes:
             - name: cache
               persistentVolumeClaim:
-                claimName: jellyfin-cache
+                claimName: jellyfin-cache-longhorn

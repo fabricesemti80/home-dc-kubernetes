@@ -4,22 +4,32 @@ global:
 
 defaultPodOptions:
   automountServiceAccountToken: false
-  nodeSelector:
-    kubernetes.io/hostname: k8s-wrkr-03
+  securityContext:
+    runAsUser: 1000
+    runAsGroup: 1000
+    fsGroup: 1000
+    fsGroupChangePolicy: OnRootMismatch
 
 controllers:
   jellyseerr:
-    strategy: RollingUpdate
+    # The first start of a new major version migrates the SQLite database in place
+    # (one-way). Never run the old and the new pod against it at the same time.
+    strategy: Recreate
     containers:
       app:
+        # Jellyseerr is now Seerr (seerr-team/seerr). The fallenbagel/jellyseerr image
+        # is frozen at 2.7.3 and deprecated; the data migrates automatically on first start.
         image:
-          repository: fallenbagel/jellyseerr
-          tag: latest
-          digest: sha256:4538137bc5af902dece165f2bf73776d9cf4eafb6dd714670724af8f3eb77764
+          repository: ghcr.io/seerr-team/seerr
+          tag: v3.5.2
+          digest: sha256:d8fab675b55ad293ded98fd71efcfd46054cbad9746534ae1cc4794a88c0b3be
         env:
           TZ: Europe/London
-          PUID: "0"
-          PGID: "0"
+        securityContext:
+          allowPrivilegeEscalation: false
+          capabilities:
+            drop:
+              - ALL
         probes:
           liveness: &probes
             enabled: true
@@ -52,8 +62,6 @@ service:
 persistence:
   config:
     type: persistentVolumeClaim
-    accessMode: ReadWriteOnce
-    storageClass: local-path
-    size: 2Gi
+    existingClaim: jellyseerr-longhorn
     globalMounts:
       - path: /app/config

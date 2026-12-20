@@ -4,12 +4,12 @@ global:
 
 controllers:
   sabnzbd:
-    strategy: RollingUpdate
+    strategy: Recreate
     initContainers:
       whitelist-config:
         image:
           repository: docker.io/library/alpine
-          tag: "3.24"
+          tag: "3.25"
         command:
           - /bin/sh
           - -ec
@@ -152,8 +152,6 @@ controllers:
 defaultPodOptions:
   automountServiceAccountToken: false
   hostname: sabnzbd
-  nodeSelector:
-    kubernetes.io/hostname: k8s-wrkr-03
 
 service:
   app:
@@ -166,9 +164,7 @@ service:
 persistence:
   config:
     type: persistentVolumeClaim
-    accessMode: ReadWriteOnce
-    storageClass: local-path
-    size: 2Gi
+    existingClaim: sabnzbd-longhorn
     globalMounts:
       - path: /config
   media:

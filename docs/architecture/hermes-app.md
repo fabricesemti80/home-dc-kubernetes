@@ -20,10 +20,15 @@ together. After Doppler updates `hermes/hermes-llm`, restart the Hermes pod
 if it has not already restarted so it reads the new environment. The cluster
 must be able to reach the chosen endpoint.
 
-Agent state uses a retained 5 GiB `local-path` claim. This pilot opts out of
-Backrest because the operator lets the scheduler choose the volume's worker
-and the exporter configuration requires a fixed node. Sessions and memories
-can be lost if that worker's disk fails.
+Agent state uses a retained 5 GiB Longhorn claim. The app cluster has disabled
+new `local-path` provisioning; Longhorn supplies replicated storage and lets
+the operator reschedule the agent. This pilot explicitly opts out of Backrest,
+so replication does not protect against accidental deletion or corrupted state.
+Back up the claim before treating its sessions and memories as durable.
+
+The initial OpenRouter setup uses a separately billed API key and does not use
+ChatGPT or Claude subscriptions. Those require their own authentication and
+provider configuration inside the running Hermes container.
 
 ## Rollout and rollback
 

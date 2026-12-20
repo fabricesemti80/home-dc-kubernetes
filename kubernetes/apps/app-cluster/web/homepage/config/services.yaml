@@ -1,3 +1,21 @@
+- App Cluster - media:
+    - FileBrowser Quantum:
+        icon: mdi-folder-multiple-outline
+        href: http://files.krapulax.home
+        description: Browse and manage NAS media files
+
+- App Cluster - storage:
+    - Longhorn:
+        icon: longhorn.png
+        href: http://longhorn.krapulax.home
+        description: Distributed block storage (internal, no login)
+
+- App Cluster - trading:
+    - Freqtrade:
+        icon: mdi-chart-line
+        href: http://freqtrade.krapulax.home
+        description: Crypto trading bot (dry-run)
+
 - Infra Cluster - ai:
     - LiteLLM:
         icon: https://cdn.jsdelivr.net/gh/selfhst/icons/png/litellm.png
