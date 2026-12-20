@@ -28,8 +28,7 @@ the file. Hermes can write the expanded value back when it migrates its config
 (NousResearch/hermes-agent#11864), leaving the API key in plaintext on the
 `hermes-data` claim: treat that claim as secret-bearing. Read the
 operator-generated `API_SERVER_KEY` with
-`kubectl -n hermes get secret hermes -o jsonpath='{.data.API_SERVER_KEY}' | base64 -d`
-(confirm the Secret name on first sync).
+`kubectl -n hermes get secret hermes-hermes -o jsonpath='{.data.API_SERVER_KEY}' | base64 -d`.
 
 Switch to another OpenAI-compatible provider by updating the three values
 together. After Doppler updates `hermes/hermes-llm`, restart the Hermes pod

@@ -56,6 +56,7 @@ spec:
       - identifier: NousResearch/hermes-official-plugins#claude-subscription-directsdk
         ref: 29d4315d151fed9cd4c8c4e196f3dc5007ad4167
         enable: true
+    initChownData: true
     storage:
       persistence:
         enabled: true
