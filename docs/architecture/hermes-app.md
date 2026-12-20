@@ -19,6 +19,28 @@ Access service token or the internal hostname. No network policy
 restricts the agent yet, so it can reach any in-cluster service. Limit egress
 to the inference endpoint, npm and GitHub before giving it real tools.
 
+## Webapp and Hermes Mobile
+
+The gateway Webapp (port 9120) is the browser UI and the endpoint Hermes Mobile
+connects to; it is separate from the API on 8642. `config.raw` enables it on
+`0.0.0.0` with `public_url` `https://hermes-app.krapulax.dev`, which makes
+Hermes engage its sign-in gate. A `hermes-webapp` Service (the operator's
+Service only carries 8642) and an `envoy-external` route publish it through the
+Cloudflare tunnel. `dashboard.trusted_proxies` lists the pod CIDR
+(`10.42.0.0/16`) so the Envoy pods' `X-Forwarded-*` headers are trusted.
+
+Sign-in is the deployment session token: Doppler `HERMES_DASHBOARD_SESSION_TOKEN`
+reaches the pod through `hermes-llm`/`envFrom`, with no Nous account involved.
+There is no Cloudflare Access application on this hostname, on purpose: Hermes
+Mobile and Desktop need the Webapp's own sign-in directly. The token is
+therefore the only protection of an agent that can run commands, over HTTPS
+through the tunnel. Rotate it by changing the Doppler value and restarting the
+pod; anyone signed in acts as the owner.
+
+In Hermes Mobile choose Connect to a Self-Hosted Server, enter
+`https://hermes-app.krapulax.dev` (no port), pick the token method and paste the
+value from `doppler secrets get HERMES_DASHBOARD_SESSION_TOKEN -p home-dc-kubernetes -c apps --plain`.
+
 Set these three values in Doppler `home-dc-kubernetes/apps` before the first
 sync. The starting profile uses OpenRouter's free Z.AI GLM 5.3. On 2026-12-20
 `nvidia/nemotron-3-ultra-550b-a55b:free` returned HTTP 400 "DEGRADED function
