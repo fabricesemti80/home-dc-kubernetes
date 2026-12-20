@@ -57,6 +57,12 @@ spec:
       - secretRef:
           name: hermes-llm
     env:
+      # Fine-grained PAT, one repo (home-dc-kubernetes), read-only; Hermes and gh read GH_TOKEN.
+      - name: GH_TOKEN
+        valueFrom:
+          secretKeyRef:
+            name: hermes-llm
+            key: HERMES_GH_TOKEN
       - name: CLAUDE_SUBSCRIPTION_DIRECTSDK_COMMAND
         value: /opt/data/.npm-packages/lib/node_modules/@anthropic-ai/claude-code/node_modules/@anthropic-ai/claude-code-linux-x64/claude
     packages:
