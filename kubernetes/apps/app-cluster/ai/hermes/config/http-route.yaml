@@ -7,6 +7,8 @@ metadata:
   annotations:
     argocd.argoproj.io/sync-wave: "2"
     external-dns.alpha.kubernetes.io/hostname: hermes.krapulax.dev
+    # API only (no UI): keep it off the Homepage dashboard.
+    homepage.kubernetes.io/enabled: "false"
     external-dns.alpha.kubernetes.io/target: external-apps.krapulax.dev
 spec:
   parentRefs:
