@@ -7,8 +7,9 @@ a service account without an API token and exposes an authenticated ClusterIP
 API, reachable through the internal route or a port-forward. Operator telemetry is disabled.
 
 The Argo Application has no automated sync: sync it by hand once the Doppler
-values exist. There is no HTTPRoute, Homepage entry or Cloudflare hostname;
-the API has no UI and external exposure was not requested. No network policy
+values exist. The API has an internal HTTPRoute (`hermes.krapulax.home` through
+`envoy-internal`, record published by ExternalDNS). It has no UI, so no Homepage
+entry, and external exposure was not requested: no Cloudflare hostname. No network policy
 restricts the agent yet, so it can reach any in-cluster service. Limit egress
 to the inference endpoint, npm and GitHub before giving it real tools.
 
