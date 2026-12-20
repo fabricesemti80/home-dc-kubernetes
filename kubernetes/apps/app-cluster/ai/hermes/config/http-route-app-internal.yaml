@@ -15,6 +15,7 @@ spec:
       namespace: network
       sectionName: http
   hostnames:
+    - hermes.krapulax.home
     - hermes-app.krapulax.home
   rules:
     - backendRefs:
