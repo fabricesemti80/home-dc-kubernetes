@@ -13,7 +13,7 @@ spec:
       ref: repo
     - repoURL: ghcr.io/hermeum/charts
       chart: hermes-agent-operator
-      targetRevision: 0.5.4
+      targetRevision: 0.6.0
       helm:
         releaseName: hermes-agent-operator
         valueFiles:
