@@ -111,8 +111,8 @@ to 120 GiB (the Longhorn class permits online expansion). Only the cache claim
 grows; it is not enrolled in Backrest. With three replicas, the additional
 100 GiB reserves up to 300 GiB across workers. The weekly cleanup removes
 only files older than two days instead of deleting active segments. It skips
-cleanly while `/cache/transcodes` does not exist; the directory appears only
-once Jellyfin writes there. On 2026-12-20 the job failed with
+cleanly while `/cache/transcodes` does not exist. Jellyfin requires the directory
+to exist before it will save that path. On 2026-12-20 the job failed with
 `BackoffLimitExceeded` because that directory was absent. The Jellyfin pod was
 ready, but Argo marked the application Degraded because of the failed job.
 Check the server-owned transcoding path before expecting cleanup to remove
@@ -120,9 +120,16 @@ segments; the existing `/config/cache/transcodes` is not touched by this job.
 After the fix syncs, run one cleanup job and confirm it succeeds; the old
 failed Job remains in Kubernetes history until pruned or removed.
 
-**Manual app setting, after the expanded claim reports 120 GiB:** in Jellyfin
-Dashboard → Playback → Transcoding, set the transcoding temporary path to
-`/cache/transcodes`, enable throttling and segment deletion, then save. Keep
+**Manual app setting, after the expanded claim reports 120 GiB:** first create
+the directory on the persistent cache claim (once, while the Jellyfin pod is
+running):
+`kubectl -n media exec deployment/jellyfin -- mkdir -p /cache/transcodes`.
+Verify the directory is writable by the Jellyfin process. Saving the path
+before it exists returns HTTP 404, with `/cache/transcodes does not exist` in
+the Jellyfin log. The directory was created on the live PVC on 2026-12-20;
+it survives pod restarts. Then in Jellyfin Dashboard → Playback → Transcoding,
+set the transcoding temporary path to `/cache/transcodes`, enable throttling
+and segment deletion, then save. Keep
 HEVC/10-bit HEVC hardware decoding enabled. Do not change the path while a
 stream is active. Jellyfin owns these settings in its persisted config; the
 GitOps chart does not manage them.
