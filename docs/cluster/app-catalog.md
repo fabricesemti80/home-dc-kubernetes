@@ -26,15 +26,18 @@ This document provides an index of all applications deployed in the Kubernetes c
 
 ### 🤖 hermes
 
-| App          | Type                | Image                                       | Port | Domain                                                                                                                                                                                  | Cluster     | Storage       |
-| ------------ | ------------------- | ------------------------------------------- | ---- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ------------- |
-| Hermes Agent | AI agent (operator) | docker.io/nousresearch/hermes-agent:v0.22.6 | 8642 | hermes.krapulax.dev (public HTTPS, Cloudflare Access) / hermes.krapulax.home (internal HTTP); Webapp: hermes-app.krapulax.dev (public HTTPS) / hermes-app.krapulax.home (internal HTTP) | app-cluster | longhorn, 5Gi |
+| App          | Type                | Image                                       | Port | Domain                                                                                                                                                                                                            | Cluster     | Storage       |
+| ------------ | ------------------- | ------------------------------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ------------- |
+| Hermes Agent | AI agent (operator) | docker.io/nousresearch/hermes-agent:v0.22.6 | 8642 | hermes.krapulax.dev (public HTTPS, Cloudflare Access) / hermes-api.krapulax.home (internal HTTP); Webapp: hermes.krapulax.home / hermes-app.krapulax.home (internal HTTP), hermes-app.krapulax.dev (public HTTPS) | app-cluster | longhorn, 5Gi |
 
 API only, no UI (`/` returns 404). Public at `https://hermes.krapulax.dev` behind a
 Cloudflare Access policy that allows one email (`home-dc-terraform`,
-`cloudflare/variables.tf`); also `http://hermes.krapulax.home` internally.
-The gateway Webapp (browser UI and Hermes Mobile) is `https://hermes-app.krapulax.dev`
-(port 9120, no Cloudflare Access, signed in with `HERMES_DASHBOARD_SESSION_TOKEN`).
+`cloudflare/variables.tf`); also `http://hermes-api.krapulax.home` internally.
+The gateway Webapp (browser UI and Hermes Mobile, port 9120) is `http://hermes.krapulax.home`
+(also `http://hermes-app.krapulax.home`) internally and `https://hermes-app.krapulax.dev`
+publicly (no Cloudflare Access). Sign-in: the browser uses the password login
+(`HERMES_DASHBOARD_BASIC_AUTH_*`); Hermes Mobile can use either that or
+`HERMES_DASHBOARD_SESSION_TOKEN`.
 Both API routes need the operator-generated `API_SERVER_KEY`; `kubectl port-forward` also
 works. The Backrest opt-out is deliberate for the pilot. See
 `docs/architecture/hermes-app.md`.

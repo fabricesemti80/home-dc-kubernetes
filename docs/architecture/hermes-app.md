@@ -7,7 +7,7 @@ a service account without an API token and exposes an authenticated ClusterIP
 API, reachable through the internal route or a port-forward. Operator telemetry is disabled.
 
 The Argo Application syncs automatically (prune and self-heal, like the other
-app-cluster apps); the Doppler values must exist before it merges. The API has an internal HTTPRoute (`hermes.krapulax.home` through
+app-cluster apps); the Doppler values must exist before it merges. The API has an internal HTTPRoute (`hermes-api.krapulax.home` through
 `envoy-internal`, record published by ExternalDNS). It has no UI, so no Homepage
 entry. A second route publishes it at `hermes.krapulax.dev` through
 `envoy-external` and the Cloudflare tunnel (record published by the
@@ -37,14 +37,24 @@ therefore the only protection of an agent that can run commands, over HTTPS
 through the tunnel. Rotate it by changing the Doppler value and restarting the
 pod; anyone signed in acts as the owner.
 
-The Webapp also has an internal route, `http://hermes-app.krapulax.home`
-(`envoy-internal`, port 80 to `hermes-webapp:9120`; record published by the
-Technitium ExternalDNS). It is plain HTTP, because the internal gateway's TLS
-certificate is for `krapulax.dev`, not `krapulax.home`. Its host is accepted by
-the Webapp (`/api/status` and token sign-in answer 200 for either Host, tested
-in the pod). With Tailscale on, `krapulax.home` resolves through the tailnet
-split-DNS rule to Technitium and the LAN is reached through the subnet routers.
-Whether the iOS app allows cleartext HTTP to this host is untested.
+The Webapp also has internal routes, `http://hermes.krapulax.home` (the browser
+address) and `http://hermes-app.krapulax.home` (`envoy-internal`, port 80 to
+`hermes-webapp:9120`; records published by the Technitium ExternalDNS). They are
+plain HTTP, because the internal gateway's TLS certificate is for `krapulax.dev`,
+not `krapulax.home`; Hermes Mobile connects to them with an `http://` address.
+Hermes accepts either Host (tested in the pod). With Tailscale on, `krapulax.home`
+resolves through the tailnet split-DNS rule to Technitium and the LAN is reached
+through the subnet routers.
+
+The session token has no browser login (Hermes' `/login` page only explains the
+token channel), so a browser signs in with the password provider:
+Doppler `HERMES_DASHBOARD_BASIC_AUTH_USERNAME`, `_PASSWORD` and `_SECRET` reach the
+pod through `hermes-llm`. Hermes discourages password-only login on anything
+internet-facing, and this provider is active on every route to the Webapp,
+including the public `hermes-app.krapulax.dev` one (rate-limited to 10 attempts a
+minute per client IP). Remove that public route to keep password login internal.
+Read the password with
+`doppler secrets get HERMES_DASHBOARD_BASIC_AUTH_PASSWORD -p home-dc-kubernetes -c apps --plain`.
 
 In Hermes Mobile choose Connect to a Self-Hosted Server, enter
 `https://hermes-app.krapulax.dev` (no port), pick the token method and paste the

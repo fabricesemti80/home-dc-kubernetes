@@ -13,7 +13,7 @@ spec:
       namespace: network
       sectionName: http
   hostnames:
-    - hermes.krapulax.home
+    - hermes-api.krapulax.home
   rules:
     - backendRefs:
         - name: hermes
