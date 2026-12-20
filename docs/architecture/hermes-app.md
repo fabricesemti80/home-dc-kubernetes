@@ -14,19 +14,25 @@ restricts the agent yet, so it can reach any in-cluster service. Limit egress
 to the inference endpoint, npm and GitHub before giving it real tools.
 
 Set these three values in Doppler `home-dc-kubernetes/apps` before the first
-sync. The starting profile uses OpenRouter's free NVIDIA Nemotron 3 Ultra.
+sync. The starting profile uses OpenRouter's free Z.AI GLM 5.3. On 2026-12-20
+`nvidia/nemotron-3-ultra-550b-a55b:free` returned HTTP 400 "DEGRADED function
+cannot be invoked" from the upstream provider; GLM 5.3, Nemotron 3.5 Lightning
+and Flint answered a tool-bearing request. Free models come and go: if it
+fails, change only `HERMES_LLM_MODEL`.
 
-| Parameter            | Starting value                           |
-| -------------------- | ---------------------------------------- |
-| `HERMES_LLM_ADDRESS` | `https://openrouter.ai/api/v1`           |
-| `HERMES_LLM_MODEL`   | `nvidia/nemotron-3-ultra-550b-a55b:free` |
-| `HERMES_LLM_API_KEY` | Dedicated OpenRouter API key             |
+| Parameter            | Starting value                 |
+| -------------------- | ------------------------------ |
+| `HERMES_LLM_ADDRESS` | `https://openrouter.ai/api/v1` |
+| `HERMES_LLM_MODEL`   | `z-ai/glm-5.3:free`            |
+| `HERMES_LLM_API_KEY` | Dedicated OpenRouter API key   |
 
-`HERMES_LLM_*` reach the agent as environment through `envFrom` and as `${...}`
-references in the verbatim `config.yaml`, which Hermes expands when it loads
-the file. Hermes can write the expanded value back when it migrates its config
-(NousResearch/hermes-agent#11864), leaving the API key in plaintext on the
-`hermes-data` claim: treat that claim as secret-bearing. Read the
+`HERMES_LLM_*` reach the agent as environment through `envFrom`. The verbatim
+`config.yaml` declares a named custom provider `llm` whose `base_url` and the
+model name are `${...}` references that Hermes expands when it loads the file,
+and whose `key_env` names `HERMES_LLM_API_KEY`, so the key itself is read from
+the environment and never written to the config. A bare `provider: custom`
+with an inline `api_key` or `key_env` does not resolve in Hermes v0.22.6
+(tested in the pod: "resolved without credentials"); the named entry does. Read the
 operator-generated `API_SERVER_KEY` with
 `kubectl -n hermes get secret hermes-hermes -o jsonpath='{.data.API_SERVER_KEY}' | base64 -d`.
 
