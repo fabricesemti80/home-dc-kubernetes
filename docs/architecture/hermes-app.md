@@ -37,6 +37,15 @@ therefore the only protection of an agent that can run commands, over HTTPS
 through the tunnel. Rotate it by changing the Doppler value and restarting the
 pod; anyone signed in acts as the owner.
 
+The Webapp also has an internal route, `http://hermes-app.krapulax.home`
+(`envoy-internal`, port 80 to `hermes-webapp:9120`; record published by the
+Technitium ExternalDNS). It is plain HTTP, because the internal gateway's TLS
+certificate is for `krapulax.dev`, not `krapulax.home`. Its host is accepted by
+the Webapp (`/api/status` and token sign-in answer 200 for either Host, tested
+in the pod). With Tailscale on, `krapulax.home` resolves through the tailnet
+split-DNS rule to Technitium and the LAN is reached through the subnet routers.
+Whether the iOS app allows cleartext HTTP to this host is untested.
+
 In Hermes Mobile choose Connect to a Self-Hosted Server, enter
 `https://hermes-app.krapulax.dev` (no port), pick the token method and paste the
 value from `doppler secrets get HERMES_DASHBOARD_SESSION_TOKEN -p home-dc-kubernetes -c apps --plain`.
