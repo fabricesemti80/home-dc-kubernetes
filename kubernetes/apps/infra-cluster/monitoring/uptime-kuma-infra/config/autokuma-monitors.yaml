@@ -59,7 +59,7 @@ data:
   hermes-app.json: |-
     {
       "type": "http",
-      "name": "hermes-app",
+      "name": "Hermes App",
       "url": "https://hermes-app.krapulax.dev",
       "interval": 60,
       "max_retries": 3
