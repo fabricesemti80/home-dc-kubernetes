@@ -26,9 +26,15 @@ the operator reschedule the agent. This pilot explicitly opts out of Backrest,
 so replication does not protect against accidental deletion or corrupted state.
 Back up the claim before treating its sessions and memories as durable.
 
-The initial OpenRouter setup uses a separately billed API key and does not use
-ChatGPT or Claude subscriptions. Those require their own authentication and
-provider configuration inside the running Hermes container.
+The initial OpenRouter setup uses an API key and does not consume the ChatGPT
+or Claude subscription. The Claude Subscription DirectSDK plugin and Claude
+Code CLI are pinned in the HermesAgent spec and reconciled during pod startup.
+They remain installed if the pod is rescheduled. To use Claude Pro/Max, sign in
+with `claude auth login` in the running container, then change the declared
+`model` provider and default model in this manifest. The login lives on the
+Hermes claim; do not commit its tokens. ChatGPT/Codex is built into Hermes and
+needs no plugin, but also requires an interactive OAuth login and a provider
+change. Neither subscription is authenticated by this PR.
 
 ## Rollout and rollback
 
@@ -38,6 +44,8 @@ provider configuration inside the running Hermes container.
 -   [ ] Port-forward the `hermes` Service on port 8642 and send a test
         completion with the operator-generated `API_SERVER_KEY`. Confirm the request
         succeeds and OpenRouter records usage under the free model ID.
+-   [ ] Verify the init container installed the pinned plugin and CLI, then run
+        `kubectl -n hermes exec hermes-0 -- /opt/data/.npm-packages/bin/claude --version`.
 -   [ ] To roll back, delete the HermesAgent while the operator is still running.
         Revert the Git change and sync the parent before deleting the `hermes` Argo
         Application. Preserve the `hermes-data` claim and namespace for recovery.

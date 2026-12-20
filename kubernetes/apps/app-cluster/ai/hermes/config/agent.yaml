@@ -45,6 +45,17 @@ spec:
     envFrom:
       - secretRef:
           name: hermes-llm
+    env:
+      - name: CLAUDE_SUBSCRIPTION_DIRECTSDK_COMMAND
+        value: /opt/data/.npm-packages/bin/claude
+    packages:
+      npm:
+        install:
+          - "@anthropic-ai/claude-code@2.1.352"
+    plugins:
+      - identifier: NousResearch/hermes-official-plugins#claude-subscription-directsdk
+        ref: 29d4315d151fed9cd4c8c4e196f3dc5007ad4167
+        enable: true
     storage:
       persistence:
         enabled: true
