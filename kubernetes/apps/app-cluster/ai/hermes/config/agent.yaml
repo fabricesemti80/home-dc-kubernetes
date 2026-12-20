@@ -31,7 +31,7 @@ metadata:
     argocd.argoproj.io/sync-wave: "1"
 spec:
   hermes:
-    image: docker.io/nousresearch/hermes-agent:v0.22.6
+    image: docker.io/nousresearch/hermes-agent:v0.23.6
     config:
       raw:
         model:
