@@ -26,12 +26,12 @@ This document provides an index of all applications deployed in the Kubernetes c
 
 ### 🤖 hermes
 
-| App          | Type                | Image                                       | Port | Domain                                             | Cluster     | Storage       |
-| ------------ | ------------------- | ------------------------------------------- | ---- | -------------------------------------------------- | ----------- | ------------- |
-| Hermes Agent | AI agent (operator) | docker.io/nousresearch/hermes-agent:v0.22.6 | 8642 | none (ClusterIP, authenticated, port-forward only) | app-cluster | longhorn, 5Gi |
+| App          | Type                | Image                                       | Port | Domain                                        | Cluster     | Storage       |
+| ------------ | ------------------- | ------------------------------------------- | ---- | --------------------------------------------- | ----------- | ------------- |
+| Hermes Agent | AI agent (operator) | docker.io/nousresearch/hermes-agent:v0.22.6 | 8642 | hermes.krapulax.home (internal HTTP, API key) | app-cluster | longhorn, 5Gi |
 
-No route and no public exposure: the API is reached by `kubectl port-forward`
-and is authenticated by the operator-generated `API_SERVER_KEY`. The Backrest
+Internal only, no public exposure: the API is served at `http://hermes.krapulax.home`
+and is authenticated by the operator-generated `API_SERVER_KEY`; `kubectl port-forward` also works. The Backrest
 opt-out is deliberate for the pilot. See `docs/architecture/hermes-app.md`.
 
 ### 🏋️ fitness

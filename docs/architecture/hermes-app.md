@@ -4,7 +4,7 @@ Deploy one Nous Research Hermes Agent for the lab. Argo CD renders the pinned
 Hermeum operator chart and applies the agent custom resource after the CRD.
 The operator watches only the dedicated `hermes` namespace. The agent uses
 a service account without an API token and exposes an authenticated ClusterIP
-API for port-forwarding. Operator telemetry is disabled.
+API, reachable through the internal route or a port-forward. Operator telemetry is disabled.
 
 The Argo Application has no automated sync: sync it by hand once the Doppler
 values exist. There is no HTTPRoute, Homepage entry or Cloudflare hostname;
