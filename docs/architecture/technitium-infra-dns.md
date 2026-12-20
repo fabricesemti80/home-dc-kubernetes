@@ -63,6 +63,27 @@ The app-cluster nodes use public resolvers (`1.1.1.1`, `1.0.0.1`), which do not 
 -   Validation: from a pod, `nslookup litellm.krapulax.home` returns `10.0.40.106`, and `nslookup example.com` still resolves.
 -   Rollback: revert the change; CoreDNS reloads its configuration without a restart.
 
+## L2 announcement of 10.0.40.53
+
+`technitium-dns` is a `LoadBalancer` with `externalTrafficPolicy: Local`; its only
+pod, and its node-local volume, are on `infra-cp-01`. A node with no local pod
+refuses TCP and drops UDP for that address, so the address must be announced by
+`infra-cp-01` only. `l2-policy-technitium` (nodeSelector `infra-cp-01`, matching the
+service label `l2.krapulax.home/announce-node`) does that, and `l2-policy-infra` now
+excludes services carrying that label.
+
+Why: Cilium keeps an L2 lease on its holder until the holder fails. During the
+2026-12-11 control-plane reboot the lease moved to `infra-wk-01` and stayed there
+after Technitium came back. From then on every plain-LAN client (the app-cluster
+nodes, the ExternalDNS, CoreDNS forwarding of `krapulax.home`) was refused at
+`10.0.40.53`; only clients arriving through the in-cluster Tailscale subnet
+routers still worked. ExternalDNS logged `AXFR ... connection refused` once a
+minute from 16:38 UTC and no `krapulax.home` record was published for 9 days.
+
+-   Validation: `kubectl -n kube-system get lease cilium-l2announce-network-technitium-dns` shows holder `infra-cp-01`; `nc -z 10.0.40.53 53` succeeds from an app-cluster node (not through Tailscale); the app-cluster `technitium-dns` ExternalDNS stops logging AXFR errors.
+-   After a change to the policy, delete the stale lease once so it is re-elected: `kubectl -n kube-system delete lease cilium-l2announce-network-technitium-dns`.
+-   Rollback: revert the change and delete the lease again. While Technitium runs on `infra-cp-01` only, announcing from `infra-wk-01` is wrong; changing the service to `externalTrafficPolicy: Cluster` would also fix it but hides client IPs from Technitium.
+
 ## Rollback
 
 -   Delete or disable `kubernetes/argo/apps/infra-cluster/network/technitium-infra.yaml`.
