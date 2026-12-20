@@ -56,6 +56,14 @@ data:
       "interval": 60,
       "max_retries": 3
     }
+  hermes-app.json: |-
+    {
+      "type": "http",
+      "name": "hermes-app",
+      "url": "https://hermes-app.krapulax.dev",
+      "interval": 60,
+      "max_retries": 3
+    }
   hermes.json: |-
     {
       "type": "http",
