@@ -130,3 +130,7 @@ apps:
     app.kubernetes.io/name: opengym
   claim: opengym-data-longhorn
   schedule: 0 2 * * *
+- name: hermes
+  namespace: hermes
+  claim: hermes-data
+  protect: false

@@ -18,10 +18,21 @@ This document provides an index of all applications deployed in the Kubernetes c
 | fitness                 | 1         | openGym workout tracker                             |
 | trading                 | 1         | Freqtrade crypto bot (dry-run)                      |
 | dev                     | 1         | AWX (Ansible automation)                            |
+| hermes                  | 2         | Hermeum operator and Hermes Agent (pilot)           |
 
 ---
 
 ## 📦 Applications by Namespace
+
+### 🤖 hermes
+
+| App          | Type                | Image                                       | Port | Domain                                        | Cluster     | Storage       |
+| ------------ | ------------------- | ------------------------------------------- | ---- | --------------------------------------------- | ----------- | ------------- |
+| Hermes Agent | AI agent (operator) | docker.io/nousresearch/hermes-agent:v0.22.6 | 8642 | hermes.krapulax.home (internal HTTP, API key) | app-cluster | longhorn, 5Gi |
+
+Internal only, no public exposure: the API is served at `http://hermes.krapulax.home`
+and is authenticated by the operator-generated `API_SERVER_KEY`; `kubectl port-forward` also works. The Backrest
+opt-out is deliberate for the pilot. See `docs/architecture/hermes-app.md`.
 
 ### 🏋️ fitness
 

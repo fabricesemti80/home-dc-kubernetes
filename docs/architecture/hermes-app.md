@@ -1,0 +1,68 @@
+# Hermes Agent on the app cluster
+
+Deploy one Nous Research Hermes Agent for the lab. Argo CD renders the pinned
+Hermeum operator chart and applies the agent custom resource after the CRD.
+The operator watches only the dedicated `hermes` namespace. The agent uses
+a service account without an API token and exposes an authenticated ClusterIP
+API, reachable through the internal route or a port-forward. Operator telemetry is disabled.
+
+The Argo Application has no automated sync: sync it by hand once the Doppler
+values exist. The API has an internal HTTPRoute (`hermes.krapulax.home` through
+`envoy-internal`, record published by ExternalDNS). It has no UI, so no Homepage
+entry, and external exposure was not requested: no Cloudflare hostname. No network policy
+restricts the agent yet, so it can reach any in-cluster service. Limit egress
+to the inference endpoint, npm and GitHub before giving it real tools.
+
+Set these three values in Doppler `home-dc-kubernetes/apps` before the first
+sync. The starting profile uses OpenRouter's free NVIDIA Nemotron 3 Ultra.
+
+| Parameter            | Starting value                           |
+| -------------------- | ---------------------------------------- |
+| `HERMES_LLM_ADDRESS` | `https://openrouter.ai/api/v1`           |
+| `HERMES_LLM_MODEL`   | `nvidia/nemotron-3-ultra-550b-a55b:free` |
+| `HERMES_LLM_API_KEY` | Dedicated OpenRouter API key             |
+
+`HERMES_LLM_*` reach the agent as environment through `envFrom` and as `${...}`
+references in the verbatim `config.yaml`, which Hermes expands when it loads
+the file. Hermes can write the expanded value back when it migrates its config
+(NousResearch/hermes-agent#11864), leaving the API key in plaintext on the
+`hermes-data` claim: treat that claim as secret-bearing. Read the
+operator-generated `API_SERVER_KEY` with
+`kubectl -n hermes get secret hermes -o jsonpath='{.data.API_SERVER_KEY}' | base64 -d`
+(confirm the Secret name on first sync).
+
+Switch to another OpenAI-compatible provider by updating the three values
+together. After Doppler updates `hermes/hermes-llm`, restart the Hermes pod
+if it has not already restarted so it reads the new environment. The cluster
+must be able to reach the chosen endpoint.
+
+Agent state uses a retained 5 GiB Longhorn claim. The app cluster has disabled
+new `local-path` provisioning; Longhorn supplies replicated storage and lets
+the operator reschedule the agent. This pilot explicitly opts out of Backrest,
+so replication does not protect against accidental deletion or corrupted state.
+Back up the claim before treating its sessions and memories as durable.
+
+The initial OpenRouter setup uses an API key and does not consume the ChatGPT
+or Claude subscription. The Claude Subscription DirectSDK plugin and Claude
+Code CLI are pinned in the HermesAgent spec and reconciled during pod startup.
+They remain installed if the pod is rescheduled. To use Claude Pro/Max, sign in
+with `claude auth login` in the running container, then change the declared
+`model` provider and default model in this manifest. The login lives on the
+Hermes claim; do not commit its tokens. ChatGPT/Codex is built into Hermes and
+needs no plugin, but also requires an interactive OAuth login and a provider
+change. Neither subscription is authenticated by this PR.
+
+## Rollout and rollback
+
+-   [ ] Create the dedicated OpenRouter key and populate the three Doppler values.
+-   [ ] Manually sync the `hermes` Argo Application. Check the operator Deployment,
+        HermesAgent status, StatefulSet readiness, and the bound `hermes-data` claim.
+-   [ ] Port-forward the `hermes` Service on port 8642 and send a test
+        completion with the operator-generated `API_SERVER_KEY`. Confirm the request
+        succeeds and OpenRouter records usage under the free model ID.
+-   [ ] Verify the init container installed the pinned plugin and CLI, then run
+        `kubectl -n hermes exec hermes-0 -- /opt/data/.npm-packages/bin/claude --version`.
+-   [ ] To roll back, delete the HermesAgent while the operator is still running.
+        Revert the Git change and sync the parent before deleting the `hermes` Argo
+        Application. Preserve the `hermes-data` claim and namespace for recovery.
+        Revoke the inference key if retiring the pilot.
