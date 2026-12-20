@@ -56,9 +56,12 @@ data without a scoped token. See the architecture doc for verification and
 rollback.
 
 Jellyfin 4K transcoding uses a separate Longhorn cache claim rather than the
-application-state claim. After that claim expands, set its temporary transcode
-path to `/cache/transcodes` in Jellyfin and enable throttling and segment
-deletion. The weekly cleanup skips an absent `/cache/transcodes` directory; it
+application-state claim. After that claim expands, create `/cache/transcodes`
+on the cache PVC before selecting it as Jellyfin's temporary transcode path;
+otherwise saving returns HTTP 404. Run
+`kubectl -n media exec deployment/jellyfin -- mkdir -p /cache/transcodes`,
+then set the path in Jellyfin and enable throttling and segment deletion.
+The weekly cleanup skips an absent `/cache/transcodes` directory; it
 does not clean the old `/config/cache/transcodes` path. See [Jellyfin transcode scratch](docs/architecture/MEDIA_MANAGEMENT_STACK.md#jellyfin-transcode-scratch-2026-12-09)
 for validation and rollback.
 
