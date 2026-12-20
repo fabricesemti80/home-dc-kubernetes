@@ -9,7 +9,13 @@ API, reachable through the internal route or a port-forward. Operator telemetry 
 The Argo Application syncs automatically (prune and self-heal, like the other
 app-cluster apps); the Doppler values must exist before it merges. The API has an internal HTTPRoute (`hermes.krapulax.home` through
 `envoy-internal`, record published by ExternalDNS). It has no UI, so no Homepage
-entry, and external exposure was not requested: no Cloudflare hostname. No network policy
+entry. A second route publishes it at `hermes.krapulax.dev` through
+`envoy-external` and the Cloudflare tunnel (record published by the
+`cloudflare-dns` ExternalDNS, target `external-apps.krapulax.dev`). The
+Cloudflare Access application is in `home-dc-terraform` with the `allow` policy
+(one email), so a login sits in front of the API key: the agent has a terminal
+tool, and the key alone must not be the only protection. Machine clients need an
+Access service token or the internal hostname. No network policy
 restricts the agent yet, so it can reach any in-cluster service. Limit egress
 to the inference endpoint, npm and GitHub before giving it real tools.
 

@@ -4,4 +4,5 @@ kind: Kustomization
 resources:
   - config/agent.yaml
   - config/doppler-secret.yaml
+  - config/http-route.yaml
   - config/http-route-internal.yaml

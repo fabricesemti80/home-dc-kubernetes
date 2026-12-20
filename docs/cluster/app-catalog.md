@@ -26,13 +26,16 @@ This document provides an index of all applications deployed in the Kubernetes c
 
 ### 🤖 hermes
 
-| App          | Type                | Image                                       | Port | Domain                                        | Cluster     | Storage       |
-| ------------ | ------------------- | ------------------------------------------- | ---- | --------------------------------------------- | ----------- | ------------- |
-| Hermes Agent | AI agent (operator) | docker.io/nousresearch/hermes-agent:v0.22.6 | 8642 | hermes.krapulax.home (internal HTTP, API key) | app-cluster | longhorn, 5Gi |
+| App          | Type                | Image                                       | Port | Domain                                                                                       | Cluster     | Storage       |
+| ------------ | ------------------- | ------------------------------------------- | ---- | -------------------------------------------------------------------------------------------- | ----------- | ------------- |
+| Hermes Agent | AI agent (operator) | docker.io/nousresearch/hermes-agent:v0.22.6 | 8642 | hermes.krapulax.dev (public HTTPS, Cloudflare Access) / hermes.krapulax.home (internal HTTP) | app-cluster | longhorn, 5Gi |
 
-Internal only, no public exposure: the API is served at `http://hermes.krapulax.home`
-and is authenticated by the operator-generated `API_SERVER_KEY`; `kubectl port-forward` also works. The Backrest
-opt-out is deliberate for the pilot. See `docs/architecture/hermes-app.md`.
+API only, no UI (`/` returns 404). Public at `https://hermes.krapulax.dev` behind a
+Cloudflare Access policy that allows one email (`home-dc-terraform`,
+`cloudflare/variables.tf`); also `http://hermes.krapulax.home` internally.
+Both need the operator-generated `API_SERVER_KEY`; `kubectl port-forward` also
+works. The Backrest opt-out is deliberate for the pilot. See
+`docs/architecture/hermes-app.md`.
 
 ### 🏋️ fitness
 
