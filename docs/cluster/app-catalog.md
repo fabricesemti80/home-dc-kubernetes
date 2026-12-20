@@ -33,7 +33,9 @@ This document provides an index of all applications deployed in the Kubernetes c
 API only, no UI (`/` returns 404). Public at `https://hermes.krapulax.dev` behind a
 Cloudflare Access policy that allows one email (`home-dc-terraform`,
 `cloudflare/variables.tf`); also `http://hermes.krapulax.home` internally.
-Both need the operator-generated `API_SERVER_KEY`; `kubectl port-forward` also
+The gateway Webapp (browser UI and Hermes Mobile) is `https://hermes-app.krapulax.dev`
+(port 9120, no Cloudflare Access, signed in with `HERMES_DASHBOARD_SESSION_TOKEN`).
+Both API routes need the operator-generated `API_SERVER_KEY`; `kubectl port-forward` also
 works. The Backrest opt-out is deliberate for the pilot. See
 `docs/architecture/hermes-app.md`.
 
