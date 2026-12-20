@@ -4,6 +4,9 @@ kind: Service
 metadata:
   name: technitium-dns
   namespace: network
+  labels:
+    # Matched by l2-policy-technitium (announce only from the node that runs the pod).
+    l2.krapulax.home/announce-node: infra-cp-01
   annotations:
     io.cilium/lb-ipam-ips: 10.0.40.53
 spec:

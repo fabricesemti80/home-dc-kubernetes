@@ -1,0 +1,18 @@
+---
+# technitium-dns uses externalTrafficPolicy: Local and its pod (and volume) live on
+# infra-cp-01. Cilium keeps an L2 lease on whichever eligible node won it last: after
+# the 2026-12-11 control-plane reboot the lease moved to infra-wk-01 and never came
+# back, so LAN clients were refused (TCP) or dropped (UDP) at 10.0.40.53.
+# Only the node that runs the pod may announce the address.
+apiVersion: cilium.io/v2alpha1
+kind: CiliumL2AnnouncementPolicy
+metadata:
+  name: l2-policy-technitium
+spec:
+  loadBalancerIPs: true
+  serviceSelector:
+    matchLabels:
+      l2.krapulax.home/announce-node: infra-cp-01
+  nodeSelector:
+    matchLabels:
+      kubernetes.io/hostname: infra-cp-01
