@@ -31,7 +31,7 @@ spec:
               type: RuntimeDefault
           containers:
           - name: export
-            image: quay.io/sclorg/postgresql-15-c9s@sha256:d1439579447ec189f609b74d1939671084b16dafd9ee3490547640cc0817bd04
+            image: quay.io/sclorg/postgresql-15-c9s@sha256:60d26c871acef3980287384c0d0dbd8cdddcbbac367ff40f88c15553cc387599
             command:
             - sh
             - -ec
