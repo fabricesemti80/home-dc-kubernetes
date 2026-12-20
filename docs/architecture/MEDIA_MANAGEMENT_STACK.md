@@ -110,7 +110,15 @@ Increase the existing discardable `jellyfin-cache-longhorn` claim from 20 GiB
 to 120 GiB (the Longhorn class permits online expansion). Only the cache claim
 grows; it is not enrolled in Backrest. With three replicas, the additional
 100 GiB reserves up to 300 GiB across workers. The weekly cleanup removes
-only files older than two days instead of deleting active segments.
+only files older than two days instead of deleting active segments. It skips
+cleanly while `/cache/transcodes` does not exist; the directory appears only
+once Jellyfin writes there. On 2026-12-20 the job failed with
+`BackoffLimitExceeded` because that directory was absent. The Jellyfin pod was
+ready, but Argo marked the application Degraded because of the failed job.
+Check the server-owned transcoding path before expecting cleanup to remove
+segments; the existing `/config/cache/transcodes` is not touched by this job.
+After the fix syncs, run one cleanup job and confirm it succeeds; the old
+failed Job remains in Kubernetes history until pruned or removed.
 
 **Manual app setting, after the expanded claim reports 120 GiB:** in Jellyfin
 Dashboard → Playback → Transcoding, set the transcoding temporary path to

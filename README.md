@@ -58,7 +58,8 @@ rollback.
 Jellyfin 4K transcoding uses a separate Longhorn cache claim rather than the
 application-state claim. After that claim expands, set its temporary transcode
 path to `/cache/transcodes` in Jellyfin and enable throttling and segment
-deletion; see [Jellyfin transcode scratch](docs/architecture/MEDIA_MANAGEMENT_STACK.md#jellyfin-transcode-scratch-2026-12-09)
+deletion. The weekly cleanup skips an absent `/cache/transcodes` directory; it
+does not clean the old `/config/cache/transcodes` path. See [Jellyfin transcode scratch](docs/architecture/MEDIA_MANAGEMENT_STACK.md#jellyfin-transcode-scratch-2026-12-09)
 for validation and rollback.
 
 The app cluster includes [FileBrowser Quantum](docs/architecture/filebrowser.md)
