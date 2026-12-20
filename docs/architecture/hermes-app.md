@@ -115,6 +115,17 @@ plugin command therefore points at the platform package's binary directly.
 Re-check this path when the pinned `@anthropic-ai/claude-code` version or the
 platform changes.
 
+## GitHub access
+
+Hermes gets a dedicated fine-grained personal access token, Doppler
+`HERMES_GH_TOKEN`, exposed in the pod as `GH_TOKEN`. It is limited to
+`fabricesemti80/home-dc-kubernetes` and has no Contents write, so the agent can
+read the repo and pull requests but cannot push or merge (tested 2026-12-20: a
+Contents write is refused with 403). Merging to `main` makes Argo CD apply the
+change to both clusters, so it stays a human decision. Do not reuse the classic
+`GH_TOKEN` in the same Doppler config: it carries account-wide admin scopes.
+The token expires on 2027-03-20; renew it before then.
+
 ## Rollout and rollback
 
 -   [ ] Create the dedicated OpenRouter key and populate the three Doppler values.
