@@ -23,8 +23,13 @@ to the inference endpoint, npm and GitHub before giving it real tools.
 
 The gateway Webapp (port 9120) is the browser UI and the endpoint Hermes Mobile
 connects to; it is separate from the API on 8642. `config.raw` enables it on
-`0.0.0.0` with `public_url` `https://hermes-app.krapulax.dev`, which makes
-Hermes engage its sign-in gate. A `hermes-webapp` Service (the operator's
+`0.0.0.0`, which makes Hermes engage its sign-in gate. It sets no
+`webapp.public_url`: a browser on plain HTTP sends no Fetch Metadata, so Hermes
+compares the request's Origin with `public_url` when set, and a single
+`public_url` would reject cookie writes (login, chat) from every other hostname
+(`403: Cookie-authenticated writes must come from the Webapp's own origin`, seen on
+`http://hermes.krapulax.home`). Without it Hermes compares with the request's own
+scheme and host, taken from the trusted Envoy headers. A `hermes-webapp` Service (the operator's
 Service only carries 8642) and an `envoy-external` route publish it through the
 Cloudflare tunnel. `dashboard.trusted_proxies` lists the pod CIDR
 (`10.42.0.0/16`) so the Envoy pods' `X-Forwarded-*` headers are trusted.

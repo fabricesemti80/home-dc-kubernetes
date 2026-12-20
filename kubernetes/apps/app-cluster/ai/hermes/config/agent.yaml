@@ -45,7 +45,8 @@ spec:
           enabled: true
           host: 0.0.0.0
           port: 9120
-          public_url: https://hermes-app.krapulax.dev
+          # No public_url on purpose: it would be the only origin a plain-HTTP browser
+          # may write from (no Fetch Metadata over HTTP), breaking hermes.krapulax.home.
         dashboard:
           trusted_proxies:
             - 10.42.0.0/16
