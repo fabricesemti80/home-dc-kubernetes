@@ -22,11 +22,13 @@ sync. The starting profile uses OpenRouter's free NVIDIA Nemotron 3 Ultra.
 | `HERMES_LLM_MODEL`   | `nvidia/nemotron-3-ultra-550b-a55b:free` |
 | `HERMES_LLM_API_KEY` | Dedicated OpenRouter API key             |
 
-`HERMES_LLM_*` reach the agent as environment through `envFrom` and as `${...}`
-references in the verbatim `config.yaml`, which Hermes expands when it loads
-the file. Hermes can write the expanded value back when it migrates its config
-(NousResearch/hermes-agent#11864), leaving the API key in plaintext on the
-`hermes-data` claim: treat that claim as secret-bearing. Read the
+`HERMES_LLM_*` reach the agent as environment through `envFrom`. The verbatim
+`config.yaml` declares a named custom provider `llm` whose `base_url` and the
+model name are `${...}` references that Hermes expands when it loads the file,
+and whose `key_env` names `HERMES_LLM_API_KEY`, so the key itself is read from
+the environment and never written to the config. A bare `provider: custom`
+with an inline `api_key` or `key_env` does not resolve in Hermes v0.22.6
+(tested in the pod: "resolved without credentials"); the named entry does. Read the
 operator-generated `API_SERVER_KEY` with
 `kubectl -n hermes get secret hermes-hermes -o jsonpath='{.data.API_SERVER_KEY}' | base64 -d`.
 
