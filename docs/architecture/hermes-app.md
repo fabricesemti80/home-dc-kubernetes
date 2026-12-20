@@ -6,8 +6,8 @@ The operator watches only the dedicated `hermes` namespace. The agent uses
 a service account without an API token and exposes an authenticated ClusterIP
 API, reachable through the internal route or a port-forward. Operator telemetry is disabled.
 
-The Argo Application has no automated sync: sync it by hand once the Doppler
-values exist. The API has an internal HTTPRoute (`hermes.krapulax.home` through
+The Argo Application syncs automatically (prune and self-heal, like the other
+app-cluster apps); the Doppler values must exist before it merges. The API has an internal HTTPRoute (`hermes.krapulax.home` through
 `envoy-internal`, record published by ExternalDNS). It has no UI, so no Homepage
 entry, and external exposure was not requested: no Cloudflare hostname. No network policy
 restricts the agent yet, so it can reach any in-cluster service. Limit egress
@@ -55,14 +55,15 @@ change. Neither subscription is authenticated by this PR.
 ## Rollout and rollback
 
 -   [ ] Create the dedicated OpenRouter key and populate the three Doppler values.
--   [ ] Manually sync the `hermes` Argo Application. Check the operator Deployment,
+-   [ ] Confirm the `hermes` Argo Application synced. Check the operator Deployment,
         HermesAgent status, StatefulSet readiness, and the bound `hermes-data` claim.
 -   [ ] Port-forward the `hermes` Service on port 8642 and send a test
         completion with the operator-generated `API_SERVER_KEY`. Confirm the request
         succeeds and OpenRouter records usage under the free model ID.
 -   [ ] Verify the init container installed the pinned plugin and CLI, then run
         `kubectl -n hermes exec hermes-0 -- /opt/data/.npm-packages/bin/claude --version`.
--   [ ] To roll back, delete the HermesAgent while the operator is still running.
-        Revert the Git change and sync the parent before deleting the `hermes` Argo
+-   [ ] To roll back, revert the Git change first (self-heal recreates anything
+        deleted by hand), then delete the HermesAgent while the operator is still
+        running. Sync the parent before deleting the `hermes` Argo
         Application. Preserve the `hermes-data` claim and namespace for recovery.
         Revoke the inference key if retiring the pilot.
