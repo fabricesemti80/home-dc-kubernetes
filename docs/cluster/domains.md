@@ -81,7 +81,6 @@ There is no public route for the NAS backup target.
 | Homepage | `homepage.krapulax.dev` | `kubernetes/apps/app-cluster/web/homepage/config/http-route.yaml` |
 | Echo     | `echo.krapulax.dev`     | `kubernetes/apps/app-cluster/default/echo/values.sops.yaml`       |
 
-
 ## Changing a domain
 
 The zones live in one file, [`domains.yaml`](../../domains.yaml):
@@ -164,7 +163,6 @@ gateway address (`10.0.40.106`).
 Validation after sync: `dig +short <host>.krapulax.home @10.0.40.53` returns
 `kubernetes.krapulax.home`/`10.0.40.102` (app) or `10.0.40.106` (infra), and
 `curl -sI http://<host>.krapulax.home` answers from the app.
-
 
 ## 📌 Deprecated / Inactive
 
