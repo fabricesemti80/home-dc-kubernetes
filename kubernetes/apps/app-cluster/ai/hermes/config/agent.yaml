@@ -1,0 +1,84 @@
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: hermes-runtime
+  namespace: hermes
+automountServiceAccountToken: false
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: hermes-data
+  namespace: hermes
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 5Gi
+---
+apiVersion: agents.hermeum.app/v1alpha1
+kind: HermesAgent
+metadata:
+  name: hermes
+  namespace: hermes
+  annotations:
+    argocd.argoproj.io/sync-wave: "1"
+spec:
+  hermes:
+    image: docker.io/nousresearch/hermes-agent:v1.0.8
+    config:
+      raw:
+        model:
+          provider: llm
+          default: "${HERMES_LLM_MODEL}"
+        custom_providers:
+          - name: llm
+            base_url: "${HERMES_LLM_ADDRESS}"
+            key_env: HERMES_LLM_API_KEY
+        webapp:
+          enabled: true
+          host: 0.0.0.0
+          port: 9120
+          # No public_url on purpose: it would be the only origin a plain-HTTP browser
+          # may write from (no Fetch Metadata over HTTP), breaking hermes.krapulax.home.
+        dashboard:
+          trusted_proxies:
+            - 10.42.0.0/16
+      apiServer:
+        enabled: true
+        port: 8642
+    envFrom:
+      - secretRef:
+          name: hermes-llm
+    env:
+      # Fine-grained PAT, one repo (home-dc-kubernetes), read-only; Hermes and gh read GH_TOKEN.
+      - name: GH_TOKEN
+        valueFrom:
+          secretKeyRef:
+            name: hermes-llm
+            key: HERMES_GH_TOKEN
+      - name: CLAUDE_SUBSCRIPTION_DIRECTSDK_COMMAND
+        value: /opt/data/.npm-packages/lib/node_modules/@anthropic-ai/claude-code/node_modules/@anthropic-ai/claude-code-linux-x64/claude
+    packages:
+      npm:
+        install:
+          - "@anthropic-ai/claude-code@2.1.352"
+    plugins:
+      - identifier: NousResearch/hermes-official-plugins#claude-subscription-directsdk
+        ref: 29d4315d151fed9cd4c8c4e196f3dc5007ad4167
+        enable: true
+    initChownData: true
+    storage:
+      persistence:
+        enabled: true
+        existingClaim: hermes-data
+  security:
+    rbac:
+      createServiceAccount: false
+      serviceAccountName: hermes-runtime

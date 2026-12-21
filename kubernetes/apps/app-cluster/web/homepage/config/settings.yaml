@@ -26,7 +26,10 @@ cardBlur: md
 # --- LAYOUT CONFIGURATION ---
 
 layout:
+  App Cluster - ai:
   App Cluster - argo-system:
+  App Cluster - dev:
+  App Cluster - fitness:
   App Cluster - media:
     style: row
     columns: 3

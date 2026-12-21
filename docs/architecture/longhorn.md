@@ -2,9 +2,19 @@
 
 **Status:** live since 2026-11-09 (rollout done, Argo Application still on manual sync). Every app-cluster app claim runs on it since 2026-11-10: freqtrade (pilot) and the 14 claims migrated one app at a time (see [#552](https://github.com/fabricesemti80/home-dc-kubernetes/issues/552) and the [runbook](../operations/local-path-to-longhorn.md)). The old local-path claims were deleted on 2026-11-10 (rollback is Backrest only). Soak of the Longhorn side continues, see [#551](https://github.com/fabricesemti80/home-dc-kubernetes/issues/551).
 
+## Retired worker virtual disks (2026-11-22)
+
+The workers' 100 GiB `scsi1` virtual disks, which backed the old local-path volumes, were retired on 2026-11-22 ([#644](https://github.com/fabricesemti80/home-dc-kubernetes/issues/644)). The app cluster had no local-path PVs or PVCs and the old mount directories were empty. App-cluster local-path provisioning is disabled and the Talos `local-path-provisioner` user volume is removed. The physical infra cluster's local-path provisioner is separate and remains. The passed-through `scsi2` SSDs and the `scsi0` system disks were not touched.
+
+Procedure, one worker at a time (`k8s-wrkr-02`, `k8s-wrkr-03`, then the GPU worker): apply the Talos config without the old user volume and confirm its `VolumeStatus` is absent, drain, shut the VM down, run `qm set <vmid> --delete scsi1` (this keeps the disk as `unused0`), start it, uncordon, then wait until no Longhorn volume is degraded or rebuilding and every pod is Running before the next worker. Terraform ignores VM disk changes to protect `scsi2`, so new workers no longer get `scsi1` but existing disks must be detached with `qm`.
+
+The `unused0` disks were deleted the same day. A post-detach PBS backup of VM 4096 contained only `scsi0` (about 59 GB against about 166 GB before). PBS snapshots from before 2026-11-22 were deleted; the three 2026-11-22 01:xx snapshots still contain the old disks until retention prunes them.
+
+**Rollback:** none for the deleted disks beyond those snapshots. App state is restored from tested Backrest backups to Longhorn. Device names inside Talos are not stable.
+
 ## Problem
 
-All app-cluster state lives on `local-path` volumes: node-local, bound to the worker that first used them, and lost with that worker's 100 GiB virtual data disk. Three unused 500 GB SATA SSDs (Crucial MX500, about 465.76 GiB each) sit in `pve-00`. The goal is replicated block storage on those SSDs that apps can adopt later, without touching the existing `local-path` volumes.
+Before the migration, app-cluster state lived on node-local `local-path` volumes and three 500 GB SATA SSDs were unused on `pve-00`. Longhorn now provides replicated block storage on those SSDs.
 
 ## Decision
 
@@ -22,10 +32,7 @@ All app-cluster state lives on `local-path` volumes: node-local, bound to the wo
     -   GPU worker: `fb73a1920c434ba8ec579d24f15097f18ffb171342b1c61f68c063d1b2b601c2` = `iscsi-tools` + `nonfree-kmod-nvidia-lts` + `nvidia-container-toolkit-lts` + `util-linux-tools` (was `af8eb8…`; the 580-series LTS pair is kept unchanged);
     -   the control plane keeps `3765…`: Longhorn does not run there (NoSchedule taint, no data disk).
     -   All four extensions were confirmed to exist for Talos `v1.13.12` in the factory's official extension list.
--   **Disk selection by size, never by name.** Talos `UserVolumeConfig` selects disks with a CEL expression; `/dev/sdX` names are not stable. Per worker there are three disks: the 55 GiB system disk, the 100 GiB `local-path-provisioner` data disk and the new ~465 GiB SSD.
-    -   `local-path-provisioner`: `!system_disk && disk.size < 200u * GiB` (was `!system_disk`, which would also match the new SSD on a fresh node), `minSize: 80GiB`, `maxSize: 90GiB` unchanged.
-    -   `longhorn`: `!system_disk && disk.size > 400u * GiB`, `minSize: 400GiB`, `grow: true`. Mounted by Talos at `/var/mnt/longhorn`.
-    -   The two sizes are disjoint by more than a factor of two, so neither selector can match the other's disk. Talos finds an existing volume by its partition label (`u-<name>`), so the already-provisioned `local-path-provisioner` partition keeps being used.
+-   **Disk selection by size, never by name.** The Longhorn `UserVolumeConfig` selects `!system_disk && disk.size > 400u * GiB`, with `minSize: 400GiB` and `grow: true`, mounted at `/var/mnt/longhorn`. Device names such as `/dev/sdX` are not stable. The obsolete 100 GiB local-path disk is retired separately using the gates above.
 -   **Kubelet bind mount.** Longhorn needs `/var/mnt/longhorn` visible in the kubelet mount namespace with `rshared` propagation (Longhorn's Talos guide for Talos ≥ 1.10: `extraMounts` of `type: bind`, options `bind, rshared, rw`). It is a **worker-only** patch (`talos/app/patches/worker/machine-longhorn.yaml`): the control plane has no such volume and a bind mount with a missing source would endanger the kubelet there.
 -   The `worker:` block of `templates/config/talos/talconfig.yaml.j2` now carries both `userVolumes` and `patches` in one mapping (previously a second `worker:` key would have been emitted as soon as a worker patch existed).
 
@@ -48,6 +55,12 @@ Observed read-only on 2026-11-08: the only StorageClass is `local-path` and it i
 -   **Unaffected:** every existing PVC (a bound PVC never changes class), and every app with an explicit `storageClass`/`storageClassName`. All app-cluster apps in Git set `local-path` explicitly, or `storageClassName: ""` for the static NFS claims (`media-library-pvc`, `k8s-backup`), which opt out of any default.
 -   **Could change:** a PVC (or StatefulSet `volumeClaimTemplate`) created **without** a class, by a future app or a chart update, will now be provisioned by Longhorn (3 replicas, `Retain`) instead of staying `Pending`. A PVC already `Pending` without a class would also be assigned `longhorn` retroactively once the default exists. None exists today: a review of `kubernetes/apps/app-cluster` found only explicit classes, and a read-only `kubectl get pvc -A` on 2026-11-08 showed 15 `local-path` claims and two static NFS claims with `storageClassName: ""`.
 -   Repository convention (updated 2026-11-10): **app-cluster config/state PVCs use explicit Longhorn claims** and are backed up by Backrest; `local-path` stays only for retained rollback claims and the infra-cluster. The migration is described in the [runbook](../operations/local-path-to-longhorn.md).
+
+## Jellyfin config capacity (2026-12-08)
+
+The `media/jellyfin-config-longhorn` claim was 5Gi, and Jellyfin reported its `/config` filesystem full (4.8 GiB of 4.8 GiB). Increase the existing Longhorn claim to 30Gi in place. This preserves the database, metadata and configuration and gives room for library growth; with three Longhorn replicas it increases the reserved capacity by about 75Gi across the workers. The separate 20Gi `jellyfin-cache-longhorn` claim and memory-backed `/transcode` mount stay as configured in `values.yaml`. Jellyfin's dashboard still showed cache/transcodes paths under `/config` when the screenshot was taken, so verify the live mounts and effective transcode setting after the resize; changing their location is a separate decision.
+
+Assumptions: the live `jellyfin-config-longhorn` PVC is Bound to Longhorn; the `longhorn` StorageClass allows expansion; and each replica disk has sufficient headroom. Check those before syncing. Validate with `kubectl -n media get pvc jellyfin-config-longhorn`, `kubectl -n media exec deploy/jellyfin -- df -h /config /cache /transcode`, a library scan, and playback that transcodes. Follow the [resize runbook](../operations/longhorn.md#jellyfin-config-pvc-expansion) for rollout and recovery.
 
 ## Limits, honestly
 

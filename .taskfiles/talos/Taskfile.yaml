@@ -40,6 +40,22 @@ tasks:
     desc: Bootstrap app-cluster Talos and write kubeconfig
     cmd: task bootstrap:talos
 
+  app:status:
+    desc: Show live Talos and Kubernetes versions for app-cluster nodes
+    vars:
+      APP_CONTROLLER_IP:
+        sh: yq -r '.nodes[] | select(.controlPlane == true) | .ipAddress' {{.TALOS_DIR}}/talconfig.yaml
+      APP_NODES:
+        sh: yq -r '[.nodes[].ipAddress] | join(",")' {{.TALOS_DIR}}/talconfig.yaml
+    cmds:
+      - talosctl --talosconfig {{.TALOSCONFIG}} --nodes {{.APP_NODES}} --endpoints {{.APP_CONTROLLER_IP}} version --short
+      - kubectl --kubeconfig {{.ROOT_DIR}}/kubeconfig get nodes -o 'custom-columns=NAME:.metadata.name,READY:.status.conditions[?(@.type=="Ready")].status,TALOS:.status.nodeInfo.osImage,KUBELET:.status.nodeInfo.kubeletVersion'
+    preconditions:
+      - test -f {{.TALOS_DIR}}/talconfig.yaml
+      - test -f {{.TALOSCONFIG}}
+      - test -f {{.ROOT_DIR}}/kubeconfig
+      - which talosctl kubectl yq
+
   app:apply-node:
     desc: Apply app-cluster Talos config to a node [IP=required]
     cmd: task talos:apply-node IP={{.IP}} MODE={{.MODE | default "auto"}}
@@ -47,10 +63,10 @@ tasks:
       vars: [IP]
 
   app:upgrade-node:
-    desc: Upgrade Talos on an app-cluster node [IP=required, VERSION=optional]
-    cmd: task talos:upgrade-node IP={{.IP}} {{if .VERSION}}VERSION={{.VERSION}}{{end}}
+    desc: Upgrade one app-cluster node [IP=required, VERSION=required]
+    cmd: task talos:upgrade-node IP={{.IP}} VERSION={{.VERSION}}
     requires:
-      vars: [IP]
+      vars: [IP, VERSION]
 
   app:etcd-snapshot:
     desc: Save an etcd snapshot of the app-cluster outside Git (.private/app-cluster/)
@@ -203,6 +219,40 @@ tasks:
       - test -f {{.INFRA_KUBECONFIG}}
       - which talosctl kubectl
 
+  infra:etcd-snapshot:
+    desc: Save a private infra-cluster etcd snapshot before a node upgrade
+    cmd: |
+      umask 077
+      mkdir -p {{.INFRA_DIR}}
+      talosctl --talosconfig {{.INFRA_TALOSCONFIG}} --nodes {{.INFRA_ENDPOINT}} --endpoints {{.INFRA_ENDPOINT}} etcd snapshot {{.INFRA_DIR}}/etcd-{{now | date "20060102-150405"}}.db
+    preconditions:
+      - test -f {{.INFRA_TALOSCONFIG}}
+      - which talosctl
+
+  infra:upgrade-node:
+    desc: Upgrade one physical infra node to Talos 1.14 [IP=required, VERSION=required]
+    requires:
+      vars: [IP, VERSION]
+    cmd: |
+      case '{{.IP}}' in
+        10.0.40.31|10.0.40.32) ;;
+        *) echo "Unknown infra-cluster node: {{.IP}}" >&2; exit 1 ;;
+      esac
+      case '{{.VERSION}}' in
+        v1.14.*) ;;
+        *) echo "Unsupported infra Talos installer for {{.VERSION}}" >&2; exit 1 ;;
+      esac
+      running=$(talosctl --talosconfig {{.INFRA_TALOSCONFIG}} --nodes {{.IP}} --endpoints {{.INFRA_ENDPOINT}} version --short | awk '/Tag:/ {print $2; exit}')
+      if [ "$running" = '{{.VERSION}}' ]; then
+        echo "{{.IP}} already runs {{.VERSION}}; preserving its other boot slot."
+        exit 0
+      fi
+      talosctl --talosconfig {{.INFRA_TALOSCONFIG}} --nodes {{.IP}} --endpoints {{.INFRA_ENDPOINT}} upgrade --image factory.talos.dev/metal-installer/376567988ad370138ad8b2698212367b8edcb69b5fd68c80be1f2ec7d603b4ba:{{.VERSION}} --wait --timeout 15m
+    preconditions:
+      - test -f {{.INFRA_TALOSCONFIG}}
+      - test -f {{.INFRA_KUBECONFIG}}
+      - which talosctl kubectl
+
   generate-config:
     desc: Generate Talos configuration
     dir: '{{.TALOS_DIR}}'
@@ -228,23 +278,33 @@ tasks:
       - which talhelper talosctl yq
 
   upgrade-node:
-    desc: Upgrade Talos on a single node [IP=required, VERSION=optional]
+    desc: Upgrade Talos on one node [IP=required, VERSION=required]
     dir: '{{.TALOS_DIR}}'
-    cmd: talhelper gencommand upgrade --node {{.IP}} --extra-flags "--image='{{.TALOS_IMAGE}}:{{.TALOS_VERSION}}' --timeout=10m" | bash
+    cmd: |
+      image='{{.TALOS_IMAGE}}'
+      case '{{.VERSION}}' in
+        v1.13.*) image=$(printf '%s\n' "$image" | sed 's#^factory.talos.dev/metal-installer/#factory.talos.dev/installer/#') ;;
+        v1.14.*) image=$(printf '%s\n' "$image" | sed 's#^factory.talos.dev/installer/#factory.talos.dev/metal-installer/#') ;;
+        *) echo "Unsupported Talos installer path for {{.VERSION}}" >&2; exit 1 ;;
+      esac
+      running=$(talosctl --talosconfig {{.TALOSCONFIG}} --nodes {{.IP}} --endpoints {{.CONTROLLER_IP}} version --short | awk '/Tag:/ {print $2; exit}')
+      running_schematic=$(talosctl --talosconfig {{.TALOSCONFIG}} --nodes {{.IP}} --endpoints {{.CONTROLLER_IP}} get extensions 2>/dev/null | awk '$6 == "schematic" {print $7}')
+      configured_schematic=$(printf '%s\n' "$image" | awk -F/ '{print $NF}')
+      if [ "$running" = '{{.VERSION}}' ] && [ "$running_schematic" = "$configured_schematic" ]; then
+        echo "{{.IP}} already runs {{.VERSION}} with the configured schematic; not rewriting its rollback slot."
+        exit 0
+      fi
+      talosctl --talosconfig {{.TALOSCONFIG}} --nodes {{.IP}} --endpoints {{.CONTROLLER_IP}} upgrade --image "$image:{{.VERSION}}" --wait --timeout 15m
     vars:
+      CONTROLLER_IP:
+        sh: yq -r '.nodes[] | select(.controlPlane == true) | .ipAddress' {{.TALOS_DIR}}/talconfig.yaml
       TALOS_IMAGE:
         sh: yq -r '.nodes[] | select(.ipAddress == "{{.IP}}") | .talosImageURL' {{.TALOS_DIR}}/talconfig.yaml
-      TARGET_VERSION:
-        sh: yq -r '.talosVersion' {{.TALOS_DIR}}/talenv.yaml
-      TALOS_VERSION:
-        sh: echo '{{.VERSION | default .TARGET_VERSION}}'
     requires:
-      vars: [IP]
+      vars: [IP, VERSION]
     preconditions:
-      - talosctl --nodes {{.IP}} get machineconfig
-      - talosctl config info
       - test -f {{.TALOSCONFIG}}
-      - which kubectl talhelper talosctl yq
+      - which talosctl yq sed awk
 
   upgrade-k8s:
     desc: Upgrade Kubernetes

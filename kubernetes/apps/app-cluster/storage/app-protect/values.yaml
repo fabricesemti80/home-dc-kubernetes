@@ -108,6 +108,29 @@ apps:
     app.kubernetes.io/controller: audiobookshelf
   claim: audiobookshelf-longhorn
   schedule: 50 1 * * *
+- name: filebrowser
+  namespace: media
+  selector:
+    app.kubernetes.io/instance: filebrowser
+    app.kubernetes.io/controller: filebrowser
+  claim: filebrowser-longhorn
+  schedule: 55 1 * * *
 - name: vmagent-queue
   namespace: monitoring
+  protect: false
+# AWX is protected by the native app-awx-db plan; a file copy of running
+# PostgreSQL data is not a valid backup, so the generic exporter is opted out.
+- name: awx
+  namespace: dev
+  protect: false
+- name: opengym
+  namespace: fitness
+  selector:
+    app.kubernetes.io/instance: opengym
+    app.kubernetes.io/name: opengym
+  claim: opengym-data-longhorn
+  schedule: 0 2 * * *
+- name: hermes
+  namespace: hermes
+  claim: hermes-data
   protect: false

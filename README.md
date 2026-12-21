@@ -42,6 +42,39 @@ kubernetes/apps/app-cluster/<namespace>/<app>/
 kubernetes/apps/infra-cluster/<namespace>/<app>/
 ```
 
+The app cluster runs [openGym](docs/architecture/opengym.md) in `fitness`
+with a retained Longhorn data claim and daily Backrest backups. The internal
+address is `http://opengym.krapulax.home`; mobile pairing uses
+`https://opengym.krapulax.dev`. The public route uses a Cloudflare Access
+**bypass** policy from `home-dc-terraform`: existing account login and
+invite-only registration gate access. The optional stateless MCP server is
+enabled for Claude/ChatGPT OAuth connectors at
+`https://opengym.krapulax.dev/mcp`. In openGym Settings → Use your subscription,
+approve the connector's read/write scopes with the existing account; no AI
+provider API key is needed. The MCP endpoint remains inaccessible to workout
+data without a scoped token. See the architecture doc for verification and
+rollback.
+
+Jellyfin 4K transcoding uses a separate Longhorn cache claim rather than the
+application-state claim. After that claim expands, create `/cache/transcodes`
+on the cache PVC before selecting it as Jellyfin's temporary transcode path;
+otherwise saving returns HTTP 404. Run
+`kubectl -n media exec deployment/jellyfin -- mkdir -p /cache/transcodes`,
+then set the path in Jellyfin and enable throttling and segment deletion.
+The weekly cleanup skips an absent `/cache/transcodes` directory; it
+does not clean the old `/config/cache/transcodes` path. See [Jellyfin transcode scratch](docs/architecture/MEDIA_MANAGEMENT_STACK.md#jellyfin-transcode-scratch-2026-12-09)
+for validation and rollback.
+
+The app cluster includes [FileBrowser Quantum](docs/architecture/filebrowser.md)
+for managing the NAS media share at `files.krapulax.home`, also listed on Homepage.
+FileBrowser runs as root to manage files with differing NAS ownership; this grants
+it broad write access to the media share. Its memory limit allows indexing headroom.
+
+The [AWX operator](docs/architecture/awx.md) pulls its metrics proxy from Quay
+because the chart's default GCR image is unavailable.
+
+Recyclarr v9 requires a Doppler-backed server API key and schedules its syncs through `settings.yml`; see [the v9 migration and rollback](docs/architecture/recyclarr.md).
+
 ## 🛤️ Stage 0: Recovery Inputs
 
 Before rebuilding, recover or recreate these local-only inputs. They must not be
@@ -179,9 +212,14 @@ nodes to become Ready:
 
 ```bash
 task bootstrap:network
-kubectl --kubeconfig ./kubeconfig get nodes -o wide
-talosctl --talosconfig talos/app/clusterconfig/talosconfig get members
+task talos:app:status # read-only Talos/Kubernetes versions and node readiness
 ```
+
+All four app-cluster nodes run Talos 1.14.7; Kubernetes remains on 1.36.6
+until a separately reviewed upgrade. Check live versions with
+`task talos:app:status`. The operator performed Talos upgrades one node at a
+time with `task talos:app:upgrade-node IP=<node-ip> VERSION=v1.14.7`; see the
+[health gates and recovery limits](docs/operations/kubernetes-version-policy.md#talos-1147-sequential-rollout-2026-12-11).
 
 ## ☸️ Stage 4: App Cluster GitOps
 
@@ -205,6 +243,14 @@ auto-syncs applications from Git. The NAS backup target and the data-preserving
 Kestra/KubeVirt retirement procedure are documented in
 [NAS backup target](docs/architecture/nas-backup-target.md).
 
+The Argo hub uses one Dex replica: chart 10.18.2 requires shared persistent
+storage for multiple replicas. See the [Dex decision and validation](docs/architecture/argocd-repository-server.md#dex-replica-count-2026-11-21).
+
+**Immich PostgreSQL major upgrades:** never sync an image-only major bump or a
+fresh database claim as an ordinary GitOps update. Stop writers, verify a
+logical backup, and restore it before starting Immich. Follow the
+[PG16→17 migration and rollback procedure](docs/operations/immich-postgres-17.md).
+
 Before syncing, confirm both scoped Doppler operator token Secrets are present
 in Git and decryptable:
 
@@ -227,7 +273,7 @@ kubectl get application apps -n argo-system
 
 ## ☸️ Stage 5: Verify Existing Infra Cluster
 
-The two physical infra-cluster nodes are unchanged by this migration. Do **not** rerun infra Talos bootstrap, Cilium installation or kubeconfig generation. Verify their existing health read-only and confirm the app-cluster Argo hub still targets the registered `infra-cluster` destination:
+The two physical infra-cluster nodes run Talos 1.14.7 (upgraded 2026-12-11 per [the infra upgrade runbook](docs/operations/infra-talos-upgrade.md); Kubernetes 1.36.2 unchanged). Do **not** rerun infra Talos bootstrap, Cilium installation or kubeconfig generation. Verify their existing health read-only and confirm the app-cluster Argo hub still targets the registered `infra-cluster` destination:
 
 ```bash
 kubectl --kubeconfig .private/infra-cluster/kubeconfig get nodes -o wide
@@ -249,20 +295,26 @@ kubectl get pv media-library-pv
 
 The app cluster uses:
 
--   `local-path` StorageClass for node-local app config/state PVCs (`ReadWriteOnce`, `Retain`).
+-   The app-cluster `local-path` provisioner remains installed but has no enabled node paths; new local-path claims cannot be provisioned. The old worker disks are being retired under the [retirement gates](docs/architecture/longhorn.md#retiring-the-old-worker-virtual-disks). Infra-cluster local-path is unchanged.
 -   `longhorn` StorageClass (cluster default, 3 replicas on dedicated passthrough SSDs, `Retain`): every app-cluster app claim (freqtrade, Recyclarr, Prowlarr, Jellyseerr, Sonarr, Radarr, SABnzbd, qBittorrent, Jellyfin, Immich, Backrest and the vmagent queue) uses it; new workloads should too, one at a time per the [migration runbook](docs/operations/local-path-to-longhorn.md). It is not a backup and remains a single-host failure domain. See [Longhorn operations](docs/operations/longhorn.md).
 -   Static NFS PV/PVC (`media-library-pv` / `media-library-pvc`) at `10.0.40.2:/media` for media/downloads.
+
+Jellyfin's Longhorn config PVC requests 30Gi after its 5Gi filesystem filled. Validate the online resize and the live cache/transcode paths with the [Jellyfin resize runbook](docs/operations/longhorn.md#jellyfin-config-pvc-expansion).
 
 Chaptarr and Audiobookshelf use the shared NAS media export for ebooks and audiobooks. Their Argo-managed routes declare both public hostnames for Cloudflare ExternalDNS. Prepare the NAS folders and Doppler admin credentials using the [book services setup](docs/architecture/MEDIA_MANAGEMENT_STACK.md#ebook-and-audiobook-services).
 
 Do not restore stateful apps until the bound worker node, volume node affinity,
 and any required backup data have been verified.
 
-Application config backups (`app-protect` export jobs, read by Backrest): a job for an app on a
-node-local volume (`local-path`) is pinned to the node that holds the data (`node`); for an app on a
-movable Longhorn volume it follows the app's pod (`selector`, pod affinity), because a ReadWriteOnce
-volume is attached to one node at a time. See
+Application config backups (`app-protect` export jobs, read by Backrest) follow
+the application pod with `selector` (pod affinity) on Longhorn, because a
+ReadWriteOnce volume is attached to one node at a time. See
 [Backrest operations](docs/operations/backrest.md#protecting-and-opting-out-apps).
+
+AWX PostgreSQL uses a native logical export and the `app-awx-db` Backrest plan;
+bootstrap its read-only backup role and recovery escrow with
+`task backups:awx-credentials` before running the export. See
+[AWX recovery](docs/architecture/awx.md#awx-database-backup-design).
 
 Verify public and internal routing:
 

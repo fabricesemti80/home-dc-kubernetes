@@ -5,6 +5,10 @@ metadata:
   name: recyclarr-configmap
   namespace: media
 data:
+  settings.yml: |
+    server:
+      schedule:
+        cron: "0 4 * * *"
   recyclarr.yml: |
     sonarr:
       series-1080p:

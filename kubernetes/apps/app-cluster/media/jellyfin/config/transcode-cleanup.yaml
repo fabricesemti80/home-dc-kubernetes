@@ -30,9 +30,12 @@ spec:
                 - /bin/sh
                 - -c
                 - |
-                  echo "Cleaning stale transcodes..."
-                  rm -rf /cache/transcodes/*
-                  echo "Done."
+                  # Do not delete recent segments: playback may still reference them.
+                  # The directory is created only after Jellyfin uses the custom path.
+                  # BusyBox find -mtime +2 selects files at least three days old.
+                  if [ -d /cache/transcodes ]; then
+                    find /cache/transcodes -type f -mtime +2 -exec rm -f {} \;
+                  fi
               resources:
                 requests:
                   cpu: 10m

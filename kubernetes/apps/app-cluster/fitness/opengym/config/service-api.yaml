@@ -1,0 +1,15 @@
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: opengym-api
+  namespace: fitness
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: opengym
+    app.kubernetes.io/instance: opengym
+  ports:
+    - name: api
+      port: 3000
+      targetPort: api

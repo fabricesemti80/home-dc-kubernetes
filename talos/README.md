@@ -7,9 +7,23 @@ Talos source is split by cluster:
 
 Generated machine configs, kubeconfigs, and private keys are local-only and must stay out of Git.
 
+## App-cluster node status
+
+Run `task talos:app:status` from the repository root to compare the live
+Talos and Kubernetes versions of every node. It reads node addresses and the
+control-plane Talos endpoint from `app/talconfig.yaml`; it requires the
+git-ignored app Talos config and kubeconfig. The 1.14 worker pilot may have a
+different Talos version from the other nodes, so check each row rather than
+the generation target alone.
+
+Validation: confirm the command lists all four nodes and their live versions
+and readiness. It is read-only and has no rollback step. For an actual OS
+upgrade, use the gated procedure in
+[`docs/operations/kubernetes-version-policy.md`](../docs/operations/kubernetes-version-policy.md).
+
 ## Image Factory schematics
 
-App-cluster nodes install from `factory.talos.dev/installer/<schematic-id>`. Schematics are public and non-secret; recreate or verify one with `curl -s -X POST --data-binary @schematic.yaml https://factory.talos.dev/schematics` (the ID is a hash of the content). The IDs are set per node in `talconfig.yaml` (rendered from the git-ignored `nodes.yaml` `schematic_id`).
+App-cluster nodes install from `factory.talos.dev/metal-installer/<schematic-id>` on Talos 1.14 (Talos 1.13 used `/installer/`). Schematics are public and non-secret; recreate or verify one with `curl -s -X POST --data-binary @schematic.yaml https://factory.talos.dev/schematics` (the ID is a hash of the content). The IDs are set per node in `talconfig.yaml` (rendered from the git-ignored `nodes.yaml` `schematic_id`).
 
 | Nodes                        | Schematic ID                                                       | System extensions                                                                                                                        |
 | ---------------------------- | ------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
@@ -30,4 +44,4 @@ The GPU worker adds `siderolabs/nonfree-kmod-nvidia-lts` and `siderolabs/nvidia-
 
 ## Worker data volumes
 
-Each worker has three disks, told apart by **size** (device names are not stable): 55 GiB system, 100 GiB `local-path-provisioner` (`/var/mnt/local-path-provisioner`), ~465 GiB passed-through SSD `longhorn` (`/var/mnt/longhorn`, see [Longhorn](../docs/operations/longhorn.md)). The `worker.patches` entry `patches/worker/machine-longhorn.yaml` adds the kubelet bind mount Longhorn needs.
+Each worker has a 55 GiB system disk and a ~465 GiB passed-through SSD for Longhorn (`/var/mnt/longhorn`, see [Longhorn](../docs/operations/longhorn.md)). The former 100 GiB `scsi1` local-path disk is being retired separately; do not detach it until the [retirement gates](../docs/architecture/longhorn.md#retiring-the-old-worker-virtual-disks) pass. The `worker.patches` entry `patches/worker/machine-longhorn.yaml` adds the kubelet bind mount Longhorn needs.

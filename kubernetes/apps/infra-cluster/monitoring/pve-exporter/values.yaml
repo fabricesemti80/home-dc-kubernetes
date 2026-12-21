@@ -9,7 +9,7 @@ controllers:
       app:
         image:
           repository: docker.io/prompve/prometheus-pve-exporter
-          tag: 3.11.0
+          tag: 3.12.0
         env:
           PVE_USER: prometheus@pve
           PVE_TOKEN_NAME: victoriametrics
@@ -43,7 +43,7 @@ controllers:
       app:
         image:
           repository: docker.io/library/python
-          tag: 3.15.2-slim
+          tag: 3.15.3-slim
         command: [python3, -u, /etc/pve-hardware/hardware_exporter.py]
         env:
           PVE_TOKEN_VALUE_FILE: /etc/pve-credentials/PVE_MONITORING_TOKEN_SECRET

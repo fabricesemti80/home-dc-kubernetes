@@ -64,6 +64,15 @@ STATIC_APP_STORAGE = {
     },
 }
 
+
+STATIC_APP_MEDIA = {
+    "FileBrowser Quantum": {
+        "icon": "mdi-folder-multiple-outline",
+        "href": "http://files.krapulax.home",
+        "description": "Browse and manage NAS media files",
+    },
+}
+
 ICON_MAP = {
     "argo-cd": "argo-cd.png",
     "audiobookshelf": "audiobookshelf.png",
@@ -72,6 +81,7 @@ ICON_MAP = {
     "immich": "immich.png",
     "jellyfin": "jellyfin.png",
     "jellyseerr": "jellyseerr.png",
+    "opengym": "mdi-dumbbell",
     "prowlarr": "prowlarr.png",
     "pulse": "https://raw.githubusercontent.com/rcourtman/Pulse/main/docs/images/pulse-logo.png",
     "qbittorrent": "qbittorrent.png",
@@ -91,6 +101,7 @@ DESCRIPTIONS = {
     "immich": "Photo and video management",
     "jellyfin": "Media streaming server",
     "jellyseerr": "Media requests and approvals",
+    "opengym": "Workout plans and training history",
     "prowlarr": "Indexer aggregation",
     "pulse": "Infrastructure monitoring",
     "qbittorrent": "BitTorrent client",
@@ -169,7 +180,7 @@ def desired_annotations(doc: dict, cluster_key: str, namespace: str, app: str) -
         return None
 
     route_name = doc.get("metadata", {}).get("name", app)
-    display_name = title_name(route_name)
+    display_name = "openGym" if route_name.lower() == "opengym" else title_name(route_name)
 
     group = f"{CLUSTER_LABELS.get(cluster_key, cluster_key)} - {namespace}"
     icon = ICON_MAP.get(route_name.lower(), "mdi-application")
@@ -482,6 +493,20 @@ def main():
         }
         for name, service in STATIC_APP_STORAGE.items()
     )
+
+    media_group = "App Cluster - media"
+    groups.add(media_group)
+    infra_routes.extend(
+        {
+            "gethomepage.dev/group": media_group,
+            "gethomepage.dev/name": name,
+            "gethomepage.dev/weight": "20",
+            **{f"gethomepage.dev/{key}": value for key, value in service.items()},
+        }
+        for name, service in STATIC_APP_MEDIA.items()
+    )
+
+    groups.add("App Cluster - fitness")
 
     route_files = sorted(
         glob.glob(os.path.join(APPS_DIR, "**", "*http-route*.yaml"), recursive=True)

@@ -22,7 +22,7 @@ controllers:
       configure:
         image:
           repository: python
-          tag: 3.15.2-slim@sha256:65a65fc7b30b06cb6df4930fd4650697cb23f4c2698ab81fc87e4b031bc36928
+          tag: 3.15.3-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
         command:
         - python3
         - /runtime/init.py
@@ -41,7 +41,7 @@ controllers:
       app:
         image:
           repository: ghcr.io/garethgeorge/backrest
-          tag: v1.14.1@sha256:b852979754281026230cc69fb11428e6d57c9a97784ab4a444ffc7934c53a215
+          tag: v1.15.1@sha256:6336dc6ec7d0daf4a2256235b1191e548d2d4d93bbd038e92fbb912822a37e5d
         command:
         - /backrest
         env:

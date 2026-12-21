@@ -6,7 +6,7 @@ This document provides an index of all applications deployed in the Kubernetes c
 
 | Namespace               | App Count | Description                                         |
 | ----------------------- | --------- | --------------------------------------------------- |
-| media                   | 11        | Media management and playback                       |
+| media                   | 12        | Media management and playback                       |
 | network                 | 5         | DNS, Cloudflare tunnel and gateway                  |
 | argo-system             | 1         | Argo CD                                             |
 | kube-system             | 6         | Cilium, CoreDNS, GPU operator and system components |
@@ -15,16 +15,49 @@ This document provides an index of all applications deployed in the Kubernetes c
 | ci-cd                   | 2         | Actions runner controller and runner set            |
 | cert-manager            | 1         | Certificate manager                                 |
 | doppler-operator-system | 1         | Doppler operator                                    |
+| fitness                 | 1         | openGym workout tracker                             |
 | trading                 | 1         | Freqtrade crypto bot (dry-run)                      |
+| dev                     | 1         | AWX (Ansible automation)                            |
+| hermes                  | 2         | Hermeum operator and Hermes Agent (pilot)           |
 
 ---
 
 ## 📦 Applications by Namespace
 
+### 🤖 hermes
+
+| App          | Type                | Image                                       | Port | Domain                                                                                                                                                                                                            | Cluster     | Storage       |
+| ------------ | ------------------- | ------------------------------------------- | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------- | ------------- |
+| Hermes Agent | AI agent (operator) | docker.io/nousresearch/hermes-agent:v0.22.6 | 8642 | hermes.krapulax.dev (public HTTPS, Cloudflare Access) / hermes-api.krapulax.home (internal HTTP); Webapp: hermes.krapulax.home / hermes-app.krapulax.home (internal HTTP), hermes-app.krapulax.dev (public HTTPS) | app-cluster | longhorn, 5Gi |
+
+API only, no UI (`/` returns 404). Public at `https://hermes.krapulax.dev` behind a
+Cloudflare Access policy that allows one email (`home-dc-terraform`,
+`cloudflare/variables.tf`); also `http://hermes-api.krapulax.home` internally.
+The gateway Webapp (browser UI and Hermes Mobile, port 9120) is `http://hermes.krapulax.home`
+(also `http://hermes-app.krapulax.home`) internally and `https://hermes-app.krapulax.dev`
+publicly (no Cloudflare Access). Sign-in: the browser uses the password login
+(`HERMES_DASHBOARD_BASIC_AUTH_*`); Hermes Mobile can use either that or
+`HERMES_DASHBOARD_SESSION_TOKEN`.
+Both API routes need the operator-generated `API_SERVER_KEY`; `kubectl port-forward` also
+works. The Backrest opt-out is deliberate for the pilot. See
+`docs/architecture/hermes-app.md`.
+
+### 🏋️ fitness
+
+| App     | Type            | Image                                                 | Port | Domain                                                                      | Cluster     | Storage       |
+| ------- | --------------- | ----------------------------------------------------- | ---- | --------------------------------------------------------------------------- | ----------- | ------------- |
+| openGym | Workout tracker | ghcr.io/duartesantos8/opengym-api + opengym-web:1.4.6 | 80   | opengym.krapulax.dev (public HTTPS) / opengym.krapulax.home (internal HTTP) | app-cluster | longhorn, 5Gi |
+
+openGym's stateless `opengym-mcp:1.4.6` connector is served at
+`https://opengym.krapulax.dev/mcp` through the existing web route; its MCP
+and API services are ClusterIP-only (3100 and 3000). Public account
+registration is invite-only; Claude/ChatGPT OAuth grants scoped access.
+
 ### 🎬 media
 
 | App            | Type             | Image                            | Port  | Domain                                                     | Notes                                                        |
 | -------------- | ---------------- | -------------------------------- | ----- | ---------------------------------------------------------- | ------------------------------------------------------------ |
+| filebrowser    | Web File Manager | ghcr.io/gtsteffaniak/filebrowser | 8080  | files.krapulax.home                                        | Read/write NAS media; Longhorn state                         |
 | chaptarr       | Book Manager     | docker.io/chaptarr/chaptarr      | 8789  | chaptarr.krapulax.dev / chaptarr.krapulax.home             | Ebook and audiobook imports; Longhorn config and NAS media   |
 | audiobookshelf | Book Server      | ghcr.io/advplyr/audiobookshelf   | 13378 | audiobookshelf.krapulax.dev / audiobookshelf.krapulax.home | Playback and reading; Longhorn state and read-only NAS media |
 | jellyfin       | Media Server     | lscr.io/linuxserver/jellyfin     | 8096  | jelly.krapulax.dev                                         | Media player; Longhorn config + cache                        |
@@ -42,6 +75,12 @@ This document provides an index of all applications deployed in the Kubernetes c
 | App       | Type        | Image                  | Port | Domain                  | Notes                                                                          |
 | --------- | ----------- | ---------------------- | ---- | ----------------------- | ------------------------------------------------------------------------------ |
 | freqtrade | Trading Bot | freqtradeorg/freqtrade | 8080 | freqtrade.krapulax.home | Dry-run only; internal UI; LLM entry veto; data on Longhorn (`freqtrade-data`) |
+
+### 🛠️ dev
+
+| App | Type               | Image                                  | Port | Domain                               | Notes                                                                                              |
+| --- | ------------------ | -------------------------------------- | ---- | ------------------------------------ | -------------------------------------------------------------------------------------------------- |
+| awx | Ansible Automation | quay.io/ansible/awx (via awx-operator) | 80   | awx.krapulax.dev / awx.krapulax.home | awx-operator 2.19.1 (chart 3.2.0); operator-managed Postgres on Longhorn (10Gi); DB backup pending |
 
 ### 🔹 network
 
@@ -63,9 +102,9 @@ The app-cluster apps use Longhorn (`ReadWriteOnce`, 3 replicas) for config, stat
 
 ### 🔹 argo-system
 
-| App     | Type   | Image            | Port | Domain            | Notes             |
-| ------- | ------ | ---------------- | ---- | ----------------- | ----------------- |
-| argo-cd | GitOps | argoproj/argo-cd | 8080 | argo.krapulax.dev | GitOps controller |
+| App     | Type   | Image            | Port | Domain                                | Notes             |
+| ------- | ------ | ---------------- | ---- | ------------------------------------- | ----------------- |
+| argo-cd | GitOps | argoproj/argo-cd | 8080 | argo.krapulax.dev, argo.krapulax.home | GitOps controller |
 
 ### 🔹 kube-system
 
@@ -80,10 +119,10 @@ The app-cluster apps use Longhorn (`ReadWriteOnce`, 3 replicas) for config, stat
 
 ### 🔹 default
 
-| App      | Type      | Image                        | Port | Domain                | Notes          |
-| -------- | --------- | ---------------------------- | ---- | --------------------- | -------------- |
-| echo     | Test      | hashicorp/http-echo          | 5678 | echo.krapulax.dev     | Test endpoint  |
-| homepage | Dashboard | ghcr.io/gethomepage/homepage | 3000 | homepage.krapulax.dev | Home dashboard |
+| App      | Type      | Image                        | Port | Domain                                        | Notes          |
+| -------- | --------- | ---------------------------- | ---- | --------------------------------------------- | -------------- |
+| echo     | Test      | hashicorp/http-echo          | 5678 | echo.krapulax.dev, echo.krapulax.home         | Test endpoint  |
+| homepage | Dashboard | ghcr.io/gethomepage/homepage | 3000 | homepage.krapulax.dev, homepage.krapulax.home | Home dashboard |
 
 ### 🔹 doppler-operator-system
 
@@ -95,17 +134,17 @@ The app-cluster apps use Longhorn (`ReadWriteOnce`, 3 replicas) for config, stat
 
 Argo CD on `app-cluster` also deploys these `infra-cluster` workloads:
 
-| App                          | Type       | Image                                       | Notes                      |
-| ---------------------------- | ---------- | ------------------------------------------- | -------------------------- |
-| doppler-operator-infra       | Secrets    | mirror.gcr.io/dopplerhq/kubernetes-operator | Doppler operator           |
-| reloader-infra               | Reloader   | stakater/reloader                           | Config reload watcher      |
-| uptime-kuma-infra            | Monitoring | louislam/uptime-kuma                        | Uptime monitoring          |
-| cloudflare-tunnel-infra      | Tunnel     | cloudflare/cloudflared                      | Cloudflare Tunnel          |
-| envoy-gateway-infra          | Gateway    | envoyproxy/gateway                          | Gateway API implementation |
-| tailscale-infra              | Tailscale  | tailscale/tailscale                         | Tailscale operator         |
-| technitium-dns-infra         | DNS Sync   | external-dns                                | Internal DNS records       |
-| technitium-infra             | DNS        | technitium/dns-server                       | DNS admin/server           |
-| local-path-provisioner-infra | Storage    | rancher/local-path-provisioner              | Local PV provisioner       |
+| App                          | Type       | Image                                       | Notes                                                             |
+| ---------------------------- | ---------- | ------------------------------------------- | ----------------------------------------------------------------- |
+| doppler-operator-infra       | Secrets    | mirror.gcr.io/dopplerhq/kubernetes-operator | Doppler operator                                                  |
+| reloader-infra               | Reloader   | stakater/reloader                           | Config reload watcher                                             |
+| uptime-kuma-infra            | Monitoring | louislam/uptime-kuma                        | Uptime monitoring (`uptime.krapulax.dev`, `uptime.krapulax.home`) |
+| cloudflare-tunnel-infra      | Tunnel     | cloudflare/cloudflared                      | Cloudflare Tunnel                                                 |
+| envoy-gateway-infra          | Gateway    | envoyproxy/gateway                          | Gateway API implementation                                        |
+| tailscale-infra              | Tailscale  | tailscale/tailscale                         | Tailscale operator                                                |
+| technitium-dns-infra         | DNS Sync   | external-dns                                | Internal DNS records                                              |
+| technitium-infra             | DNS        | technitium/dns-server                       | DNS admin/server                                                  |
+| local-path-provisioner-infra | Storage    | rancher/local-path-provisioner              | Local PV provisioner                                              |
 
 Both clusters also have a `nas-backup` GitOps Application provisioning the retained
 `backups/k8s-backup` NFS claim; no storage-server image runs for this target.
