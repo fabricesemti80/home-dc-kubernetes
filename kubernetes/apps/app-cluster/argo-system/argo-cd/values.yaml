@@ -136,6 +136,11 @@ notifications:
     enabled: true
 repoServer:
   replicas: 2
+  deploymentStrategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxSurge: 0
+      maxUnavailable: 1
   topologySpreadConstraints:
     - maxSkew: 1
       minDomains: 2
