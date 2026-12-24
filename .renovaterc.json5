@@ -80,21 +80,6 @@
       enabled: false,
     },
     {
-      description: 'Longhorn chart: automerge patch bumps through a CI-gated PR after 3 days; minor and major stay manual (one minor at a time, no downgrades)',
-      matchDatasources: [
-        'helm',
-      ],
-      matchPackageNames: [
-        'longhorn',
-      ],
-      matchUpdateTypes: [
-        'patch',
-      ],
-      automerge: true,
-      automergeType: 'pr',
-      minimumReleaseAge: '3 days',
-    },
-    {
       description: 'Hold gitops-tools until the Argo CD repo-server init script is adapted to its renamed helm-secrets plugin layout (2026.11.0 breaks it)',
       matchDatasources: [
         'docker',
@@ -283,6 +268,20 @@
     {
       description: 'Never auto-merge major changes (breaking releases are classified as major)',
       matchUpdateTypes: [
+        'major',
+      ],
+      automerge: false,
+    },
+    {
+      description: 'Longhorn chart: only patch bumps automerge (via the catch-all rule above, after 3 days and green CI). Minor and major bumps stay manual PRs, because Longhorn upgrades one minor at a time, has no downgrade and the app auto-syncs. This rule must stay AFTER the catch-all: Renovate applies every matching rule and the last one wins.',
+      matchDatasources: [
+        'helm',
+      ],
+      matchPackageNames: [
+        'longhorn',
+      ],
+      matchUpdateTypes: [
+        'minor',
         'major',
       ],
       automerge: false,
