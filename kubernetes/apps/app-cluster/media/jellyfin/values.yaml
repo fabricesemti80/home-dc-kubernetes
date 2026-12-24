@@ -31,8 +31,10 @@ controllers:
           JELLYFIN_EncodingThreadCount: "4"
           JELLYFIN_CACHE_DIR: /cache
         resources:
+          # Request sized to observed idle use: the GPU node (k8s-wrkr-01-gpu, 3950m) must leave room
+          # for the 474m Longhorn instance-manager, which needs a second copy during upgrades.
           requests:
-            cpu: 2000m
+            cpu: 1000m
             memory: 3Gi
           limits:
             cpu: "4"
