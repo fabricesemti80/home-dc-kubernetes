@@ -2,7 +2,7 @@
 
 Design, assumptions and limits: [docs/architecture/longhorn.md](../architecture/longhorn.md).
 
-> **Status:** rolled out on 2026-11-09 (steps 1-5 done; step 6, automated sync, still open). Every step that changes the live host, VMs or cluster is an explicit operator action.
+> **Status:** rolled out on 2026-11-09 (steps 1-6 done; automated sync enabled without prune or self-heal, see [Upgrades](#upgrades)). Every step that changes the live host, VMs or cluster is an explicit operator action.
 
 ## What you get, and what you do not
 
@@ -32,7 +32,7 @@ Do not skip or reorder. Each step has a verification below. Merging a PR changes
     argocd app sync longhorn      # or the UI: Sync
     ```
     This creates `longhorn-system`, the Helm release, the HTTPRoute and the `longhorn` StorageClass, and **makes it the default class** from that moment (see [default class](#default-storageclass-impact)). The HTTPRoute (`longhorn.krapulax.home` on `envoy-internal`) is picked up by the Technitium ExternalDNS instance, which publishes the DNS record automatically within about a minute: no manual record and no Cloudflare record. Check with `dig +short longhorn.krapulax.home` (it must equal `kubernetes.krapulax.home`, `10.0.40.102`).
-6.  **Follow-up PR** (after the checks pass and soak): add the `automated` sync block to `kubernetes/argo/apps/app-cluster/storage/longhorn.yaml`, matching the other storage apps.
+6.  **Follow-up PR** (done): the `automated` sync block is on `kubernetes/argo/apps/app-cluster/storage/longhorn.yaml`, without `prune` and `selfHeal`; see [Upgrades](#upgrades).
 
 ## Verification
 
@@ -122,6 +122,21 @@ Rollback: reducing an existing PVC request does not shrink the Longhorn volume. 
 2.  **Fence first.** On `pve-00`, confirm the VM is stopped (`qm status <vmid>`: 4095 `k8s-wrkr-01-gpu`, 4096 `k8s-wrkr-02`, 4097 `k8s-wrkr-03`), or stop it. Do not continue while the VM may still be running: two writers corrupt the filesystem.
 3.  Force-delete only the stuck pod: `kubectl -n <ns> delete pod <pod> --force --grace-period=0`. The volume is reattached on a healthy worker and the replacement pod starts with the same data. The volume runs `degraded` on two replicas until the worker returns.
 4.  Start the VM, wait for the node to be `Ready` and the volume to return to `healthy` (the replica rebuilds).
+
+## Upgrades
+
+How a chart bump reaches the cluster:
+
+1.  Renovate opens a PR for the `longhorn` chart (weekends). A **patch** bump is automerged after 3 days once CI is green (`.renovaterc.json5`). A **minor or major** bump is never automerged: read the Longhorn upgrade notes, merge it yourself, and never skip a minor version. Longhorn does not support downgrades.
+2.  Argo syncs `longhorn` automatically (`automated`, **no prune, no self-heal**). Pruning a CRD would delete every volume object, and self-heal would revert settings changed in the Longhorn UI.
+3.  Engines of healthy volumes upgrade by themselves, one volume per node at a time (`defaultSettings.concurrentAutomaticEngineUpgradePerNodeLimit: "1"`). Check with `kubectl -n longhorn-system get engineimages.longhorn.io`: the old image's `refCount` must fall to 0. Volumes that are detached or degraded wait until they are healthy.
+4.  A daily `snapshot-daily` recurring job (03:00, keep 7, group `default`) snapshots every volume without its own recurring job. That is a same-disk safety net, not a backup; Backrest is still the backup path.
+
+**Headroom:** during an upgrade each node runs a second instance-manager (474m CPU) next to the old one. On 2026-12-24 a GPU worker at 98% CPU requests refused it (`OutOfcpu`) and the workers were raised from 4 to 6 vCPUs (`home-dc-terraform`, `proxmox/README.md`). Keep every worker below about 85% CPU requests.
+
+**Validate after a bump:** Argo `longhorn` is `Synced` and `Healthy`; `kubectl -n longhorn-system get volumes.longhorn.io` shows every attached volume `healthy`; the `longhorn-manager` DaemonSet is on the new version on all workers; no instance-manager is in `error`.
+
+**Rollback:** revert the PR and let Argo sync. Longhorn may refuse to run an older manager against upgraded engines or CRDs, so for a minor bump restore from Backrest rather than relying on a revert. To stop automatic upgrades, remove the `automated` block from `longhorn.yaml` and set the engine limit back to `"0"`.
 
 ## Rollback
 

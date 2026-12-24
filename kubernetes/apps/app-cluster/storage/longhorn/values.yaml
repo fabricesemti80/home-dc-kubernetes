@@ -16,6 +16,10 @@ defaultSettings:
   storageReservedPercentageForDefaultDisk: "10"
   upgradeChecker: false
   allowCollectingLonghornUsageMetrics: false
+  # After a chart bump, upgrade the engines of healthy volumes by themselves, one volume per
+  # node at a time (live upgrade, no detach). 0 would leave every volume on the old engine
+  # until someone patches `spec.image` by hand.
+  concurrentAutomaticEngineUpgradePerNodeLimit: "1"
 
 persistence:
   createStorageClass: true

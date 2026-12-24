@@ -273,6 +273,20 @@
       automerge: false,
     },
     {
+      description: 'Longhorn chart: only patch bumps automerge (via the catch-all rule above, after 3 days and green CI). Minor and major bumps stay manual PRs, because Longhorn upgrades one minor at a time, has no downgrade and the app auto-syncs. This rule must stay AFTER the catch-all: Renovate applies every matching rule and the last one wins.',
+      matchDatasources: [
+        'helm',
+      ],
+      matchPackageNames: [
+        'longhorn',
+      ],
+      matchUpdateTypes: [
+        'minor',
+        'major',
+      ],
+      automerge: false,
+    },
+    {
       description: 'PostgreSQL: never auto-merge, always open a PR and wait for review',
       matchDatasources: [
         'docker',

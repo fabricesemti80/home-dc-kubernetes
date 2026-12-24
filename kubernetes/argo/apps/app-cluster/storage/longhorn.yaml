@@ -25,11 +25,14 @@ spec:
     name: app-cluster
     namespace: longhorn-system
   syncPolicy:
-    # Deliberately NO `automated` block until the Talos worker rollout is verified
-    # (docs/operations/longhorn.md): merging this file must not deploy Longhorn onto nodes
-    # that lack iscsi-tools, the `longhorn` volume or the kubelet bind mount, and it would
-    # flip the cluster default StorageClass. Sync manually, then enable automation in a
-    # follow-up PR (same approach as cloudflare-dns).
+    # Automated sync, deliberately WITHOUT prune and self-heal. Longhorn owns its CRDs and
+    # volumes: pruning a CRD that left the chart would delete every volume object, and
+    # self-heal would revert settings changed in the Longhorn UI. Renovate automerges patch
+    # bumps only; minor and major chart bumps are PRs you merge by hand (Longhorn supports
+    # one minor at a time and no downgrades). See docs/operations/longhorn.md#upgrades.
+    automated:
+      prune: false
+      selfHeal: false
     retry:
       limit: 3
       backoff:

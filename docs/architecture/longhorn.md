@@ -1,6 +1,6 @@
 # Longhorn on the app-cluster
 
-**Status:** live since 2026-11-09 (rollout done, Argo Application still on manual sync). Every app-cluster app claim runs on it since 2026-11-10: freqtrade (pilot) and the 14 claims migrated one app at a time (see [#552](https://github.com/fabricesemti80/home-dc-kubernetes/issues/552) and the [runbook](../operations/local-path-to-longhorn.md)). The old local-path claims were deleted on 2026-11-10 (rollback is Backrest only). Soak of the Longhorn side continues, see [#551](https://github.com/fabricesemti80/home-dc-kubernetes/issues/551).
+**Status:** live since 2026-11-09 (rollout done; Argo Application auto-syncs without prune or self-heal since 2026-12-24). Every app-cluster app claim runs on it since 2026-11-10: freqtrade (pilot) and the 14 claims migrated one app at a time (see [#552](https://github.com/fabricesemti80/home-dc-kubernetes/issues/552) and the [runbook](../operations/local-path-to-longhorn.md)). The old local-path claims were deleted on 2026-11-10 (rollback is Backrest only). Soak of the Longhorn side continues, see [#551](https://github.com/fabricesemti80/home-dc-kubernetes/issues/551).
 
 ## Retired worker virtual disks (2026-11-22)
 
@@ -46,7 +46,7 @@ Before the migration, app-cluster state lived on node-local `local-path` volumes
 -   **DNS.** The route carries `external-dns.alpha.kubernetes.io/target: kubernetes.krapulax.home`. The Technitium ExternalDNS instance (`--gateway-name=envoy-internal`, RFC2136, zone `krapulax.home`) publishes `longhorn.krapulax.home` automatically once the Application is synced; there is no manual DNS record and no Cloudflare record. Validation: `dig +short longhorn.krapulax.home` equals `dig +short kubernetes.krapulax.home` (`10.0.40.102`). Before the sync the name does not resolve (observed 2026-11-08).
 -   **Homepage.** The UI is listed on the Homepage dashboard as `Longhorn` in the group `App Cluster - storage`, linking to `http://longhorn.krapulax.home`. It is a static entry (`STATIC_APP_STORAGE` in `scripts/ensure-homepage-annotations.py`) because Homepage does not discover internal-only routes, like Freqtrade. The description says there is no login.
 -   **No secrets** are introduced (no backup target is configured; `docs/secrets-and-env-vars.md` is unchanged).
--   **Ordering.** The Application uses sync wave `1` (after Cilium, Envoy Gateway and the other wave-0 platform apps, and after `local-path` at `-1`). It also has **no `automated` sync** on purpose: merging the PR must not deploy Longhorn onto Talos nodes that lack the extensions, volume and bind mount, nor change the cluster's default StorageClass before storage is verified. It is synced manually as the last rollout step; a follow-up PR enables automation (precedent: `cloudflare-dns`).
+-   **Ordering.** The Application uses sync wave `1` (after Cilium, Envoy Gateway and the other wave-0 platform apps, and after `local-path` at `-1`). It started with **no `automated` sync** so that merging the PR could not deploy Longhorn onto Talos nodes that lacked the extensions, volume and bind mount, nor change the default StorageClass before storage was verified. That gate is closed: it now auto-syncs, **without prune and self-heal** (see [Upgrades](../operations/longhorn.md#upgrades)).
 
 ### Default StorageClass
 
@@ -109,7 +109,7 @@ Assumptions: the live `jellyfin-config-longhorn` PVC is Bound to Longhorn; the `
 -   an app whose downtime matters moves to Longhorn, or a StatefulSet does; or
 -   a controlled node-failure test is run (stop one worker VM in Proxmox, time the manual recovery, then repeat with `delete-deployment-pod` on a scratch Deployment).
 
-If it changes, set `defaultSettings.nodeDownPodDeletionPolicy` in `kubernetes/apps/app-cluster/storage/longhorn/values.yaml`. The Longhorn Application syncs manually, so the change goes live only after `argocd app sync longhorn`. Rollback: remove the key and sync again (setting changes do not restart volumes).
+If it changes, set `defaultSettings.nodeDownPodDeletionPolicy` in `kubernetes/apps/app-cluster/storage/longhorn/values.yaml`. The Longhorn Application auto-syncs, so the change goes live when the PR merges. Rollback: remove the key and sync again (setting changes do not restart volumes).
 
 ### Next actions
 
