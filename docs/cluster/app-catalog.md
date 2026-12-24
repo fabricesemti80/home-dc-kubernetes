@@ -96,9 +96,9 @@ registration is invite-only; Claude/ChatGPT OAuth grants scoped access.
 
 The app-cluster apps use Longhorn (`ReadWriteOnce`, 3 replicas) for config, state, caches and queues. The `local-path` provisioner stays deployed but no app-cluster claim uses it any more (old claims deleted 2026-11-10).
 
-| App      | Type          | Chart             | Port | Domain                 | Notes                                                                                                                                                          |
-| -------- | ------------- | ----------------- | ---- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| longhorn | Block storage | longhorn/longhorn | 80   | longhorn.krapulax.home | Default StorageClass, 3 replicas on passthrough SSDs, internal UI only, manual sync, used by every app-cluster app claim; [runbook](../operations/longhorn.md) |
+| App      | Type          | Chart             | Port | Domain                 | Notes                                                                                                                                                                                                             |
+| -------- | ------------- | ----------------- | ---- | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| longhorn | Block storage | longhorn/longhorn | 80   | longhorn.krapulax.home | Default StorageClass, 3 replicas on passthrough SSDs, internal UI only, auto-sync (no prune or self-heal; patch chart bumps automerge), used by every app-cluster app claim; [runbook](../operations/longhorn.md) |
 
 ### 🔹 argo-system
 

@@ -4,3 +4,4 @@ kind: Kustomization
 resources:
   - ./namespace.yaml
   - ./http-route-internal.yaml
+  - ./recurring-job-snapshot.yaml

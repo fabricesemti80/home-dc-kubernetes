@@ -1,0 +1,19 @@
+---
+# Daily Longhorn snapshot for every volume that has no recurring job of its own (the
+# `default` group). A snapshot is a local, same-disk safety net for the moment a Longhorn
+# upgrade or a bad write goes wrong; it is not a backup (Backrest remains the backup path,
+# see docs/operations/backrest.md). Seven snapshots are retained per volume.
+apiVersion: longhorn.io/v1beta2
+kind: RecurringJob
+metadata:
+  name: snapshot-daily
+  namespace: longhorn-system
+spec:
+  name: snapshot-daily
+  task: snapshot
+  cron: "0 3 * * *"
+  retain: 7
+  concurrency: 2
+  groups:
+    - default
+  labels: {}
