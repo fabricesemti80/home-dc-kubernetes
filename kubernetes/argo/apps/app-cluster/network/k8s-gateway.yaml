@@ -13,7 +13,7 @@ spec:
       path: kubernetes/apps/app-cluster/network/k8s-gateway
       targetRevision: main
       ref: repo
-    - repoURL: codeberg.org/k8s-gateway/charts
+    - repoURL: codefloe.com/k8s-gateway/charts
       chart: k8s-gateway
       targetRevision: 4.0.1
       helm:
