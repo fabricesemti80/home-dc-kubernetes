@@ -1,5 +1,6 @@
 ---
 image:
+  repository: codefloe.com/k8s-gateway/k8s_gateway
   tag: "1.9.2@sha256:80930fdbf98f28d4d5009cc4da8ddedbaa8afc9a6b753419e54d4cd30cea7308"
 serviceType: LoadBalancer
 service:
